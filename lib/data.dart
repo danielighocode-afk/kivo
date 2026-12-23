@@ -49,11 +49,23 @@ class Rider {
   Rider.fromRow(Map<String, dynamic> r)
       : id = r['id'] as String,
         name = r['name'] as String,
-        phone = r['phone'] as String;
+        phone = r['phone'] as String,
+        userId = r['user_id'] as String?,
+        employed = r['employed'] as bool? ?? true,
+        inviteCode = r['invite_code'] as String?;
 
   final String id;
   final String name;
   final String phone;
+
+  /// Set once this person has joined with KIVO Rider.
+  final String? userId;
+
+  /// False for independent riders who took one of your deliveries.
+  final bool employed;
+  final String? inviteCode;
+
+  bool get usesApp => userId != null;
 }
 
 class Delivery {
@@ -68,6 +80,9 @@ class Delivery {
         pickupPoint = _point(r['pickup_lat'], r['pickup_lng']),
         dropoffPoint = _point(r['dropoff_lat'], r['dropoff_lng']),
         preference = r['preference'] as String,
+        openToAll = r['open_to_all'] as bool? ?? false,
+        riderStage = r['rider_stage'] as String?,
+        failReason = r['fail_reason'] as String?,
         status = DeliveryStatus.values.firstWhere((s) => s.value == r['status']),
         fee = r['fee'] as int,
         paid = r['paid'] as bool,
@@ -83,10 +98,33 @@ class Delivery {
   final LatLng? pickupPoint;
   final LatLng? dropoffPoint;
   final String preference;
+  final bool openToAll;
+  final String? riderStage;
+  final String? failReason;
   final DeliveryStatus status;
   final int fee;
   final bool paid;
   final DateTime createdAt;
+}
+
+/// The delivery code the customer gives the rider.
+class Otp {
+  Otp(this.code, this.attempts);
+
+  final String code;
+  final int attempts;
+
+  /// Five wrong tries lock the code.
+  bool get locked => attempts >= 5;
+}
+
+/// A rider's latest reported position.
+class RiderSpot {
+  RiderSpot(this.point, this.name, this.updatedAt);
+
+  final LatLng point;
+  final String? name;
+  final DateTime? updatedAt;
 }
 
 class Dispute {
@@ -109,6 +147,10 @@ class KivoStore extends ChangeNotifier {
   List<Rider> riders = [];
   List<Delivery> deliveries = [];
   List<Dispute> disputes = [];
+  Map<String, Otp> otps = {};
+
+  /// Your employed riders (not independents who took a job).
+  List<Rider> get myRiders => riders.where((r) => r.employed).toList();
 
   Future<void> load() async {
     final uid = db.auth.currentUser!.id;
@@ -120,7 +162,45 @@ class KivoStore extends ChangeNotifier {
     riders = r.map(Rider.fromRow).toList();
     deliveries = d.map(Delivery.fromRow).toList();
     disputes = p.map(Dispute.fromRow).toList();
+    await _loadOtps();
     notifyListeners();
+  }
+
+  Future<void> _loadOtps() async {
+    final rows = await db.from('delivery_otps').select('delivery_id, code, attempts');
+    otps = {
+      for (final o in rows)
+        o['delivery_id'] as String: Otp(o['code'] as String, o['attempts'] as int),
+    };
+  }
+
+  /// Fetches what the rider may have changed on one delivery.
+  Future<void> refresh(String id) async {
+    final row = await db.from('deliveries').select().eq('id', id).single();
+    final updated = Delivery.fromRow(row);
+    deliveries = [for (final x in deliveries) x.id == id ? updated : x];
+    // The rider may have just joined, or an independent may have accepted.
+    final r = await db.from('riders').select().order('name', ascending: true);
+    riders = r.map(Rider.fromRow).toList();
+    await _loadOtps();
+    notifyListeners();
+  }
+
+  /// Where the assigned rider is, or null if not shared yet.
+  Future<RiderSpot?> riderLocation(String deliveryId) async {
+    final rows = await db.rpc('delivery_rider_location', params: {'p_id': deliveryId}) as List;
+    if (rows.isEmpty) return null;
+    final r = rows.first as Map<String, dynamic>;
+    return RiderSpot(_point(r['lat'], r['lng'])!, null,
+        DateTime.parse(r['updated_at'] as String).toLocal());
+  }
+
+  Future<List<RiderSpot>> nearbyRiders() async {
+    final rows = await db.rpc('nearby_riders') as List;
+    return [
+      for (final r in rows.cast<Map<String, dynamic>>())
+        RiderSpot(_point(r['lat'], r['lng'])!, r['name'] as String?, null),
+    ];
   }
 
   void clear() {
@@ -128,6 +208,7 @@ class KivoStore extends ChangeNotifier {
     riders = [];
     deliveries = [];
     disputes = [];
+    otps = {};
   }
 
   Rider? riderById(String? id) {
@@ -148,7 +229,7 @@ class KivoStore extends ChangeNotifier {
 
   Future<Delivery> create({required String recipient, required String phone,
       required String pickup, required String address, required String preference,
-      required LatLng from, required LatLng to}) async {
+      required LatLng from, required LatLng to, bool openToAll = false}) async {
     final row = await db.from('deliveries').insert({
       'recipient_name': recipient,
       'recipient_phone': phone,
@@ -159,9 +240,15 @@ class KivoStore extends ChangeNotifier {
       'pickup_lng': from.longitude,
       'dropoff_lat': to.latitude,
       'dropoff_lng': to.longitude,
+      'open_to_all': openToAll,
     }).select().single();
     final delivery = Delivery.fromRow(row);
     deliveries = [delivery, ...deliveries];
+    try {
+      await _loadOtps();
+    } catch (_) {
+      // The delivery is saved; the code appears on the next refresh.
+    }
     notifyListeners();
     return delivery;
   }
@@ -188,6 +275,10 @@ class KivoStore extends ChangeNotifier {
 
   Future<void> assign(Delivery d, Rider r) => _update(d, {'rider_id': r.id});
   Future<void> setStatus(Delivery d, DeliveryStatus s) => _update(d, {'status': s.value});
+  Future<void> setOpen(Delivery d, bool open) => _update(d, {'open_to_all': open});
+
+  /// Puts a failed delivery back to Pending with no rider.
+  Future<void> reassign(Delivery d) => _update(d, {'status': 'pending', 'rider_id': null});
   Future<void> markPaid(Delivery d) => _update(d, {'paid': true});
 
   Future<void> addRider(String name, String phone) async {

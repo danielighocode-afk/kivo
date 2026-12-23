@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 import '../data.dart';
 import '../shared.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import 'tracking.dart';
 import 'picker.dart';
 import 'riders.dart';
@@ -31,6 +32,7 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
   final _phone = TextEditingController();
   final _address = TextEditingController();
   String _preference = 'Fastest Delivery';
+  bool _open = false;
   LatLng? _from = store.business?.point;
   LatLng? _to;
 
@@ -76,6 +78,7 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
       pickup: store.business!.address!,
       address: _address.text.trim(),
       preference: _preference,
+      openToAll: _open,
     );
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
@@ -137,6 +140,17 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
               ),
           ],
         ),
+        const SizedBox(height: 12),
+        KivoCard(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: SwitchListTile(
+            title: const Text('Open to independent riders',
+                style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Verified riders who are online can accept it'),
+            value: _open,
+            onChanged: (v) => setState(() => _open = v),
+          ),
+        ),
         const SizedBox(height: 24),
         BusyButton(label: 'Create Delivery', onPressed: _create),
       ],
@@ -157,13 +171,13 @@ void chooseRider(BuildContext context, Delivery delivery) {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SectionTitle('Assign one of my riders'),
-            if (store.riders.isEmpty)
+            if (store.myRiders.isEmpty)
               const EmptyState('You have not added any riders yet.'),
-            for (final r in store.riders)
+            for (final r in store.myRiders)
               KivoTile(
                 leading: Avatar(r.name),
                 title: r.name,
-                subtitle: r.phone,
+                subtitle: r.usesApp ? '${r.phone} · On KIVO Rider' : r.phone,
                 onTap: () async {
                   Navigator.pop(sheet);
                   try {

@@ -1,19 +1,55 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../data.dart';
 import '../maps.dart';
 import '../shared.dart';
 import '../theme.dart';
 import 'deliveries.dart';
 
-/// Bolt-style map of nearby riders. Riders appear once KIVO Rider sends locations.
-class FindRiderScreen extends StatelessWidget {
+/// Bolt-style map of riders who are online, refreshed every 10 seconds.
+class FindRiderScreen extends StatefulWidget {
   const FindRiderScreen({super.key});
+
+  @override
+  State<FindRiderScreen> createState() => _FindRiderScreenState();
+}
+
+class _FindRiderScreenState extends State<FindRiderScreen> {
+  List<RiderSpot> _spots = [];
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final spots = await store.nearbyRiders();
+      if (mounted) setState(() => _spots = spots);
+    } catch (_) {
+      // Keep the last known positions; the next tick tries again.
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         body: Stack(
           children: [
-            LiveMap(centre: store.business?.point, bottomPadding: 190),
+            LiveMap(
+              centre: store.business?.point,
+              bottomPadding: 190,
+              riders: [for (final s in _spots) MapRider(s.point)],
+            ),
             const SafeArea(
               child: Padding(padding: EdgeInsets.all(12), child: RoundBackButton()),
             ),
@@ -38,11 +74,17 @@ class FindRiderScreen extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('No riders online yet',
-                                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                             Text(
-                                'Nearby riders will show on this map once the KIVO Rider '
-                                'app is ready.',
+                                _spots.isEmpty
+                                    ? 'No riders online yet'
+                                    : '${_spots.length} '
+                                        '${_spots.length == 1 ? 'rider' : 'riders'} online',
+                                style: const TextStyle(
+                                    fontSize: 18, fontWeight: FontWeight.w800)),
+                            Text(
+                                _spots.isEmpty
+                                    ? 'Your riders and verified riders nearby show here.'
+                                    : 'To reach independent riders, open a delivery to them.',
                                 style: TextStyle(color: KivoColors.muted)),
                           ],
                         ),
@@ -66,19 +108,21 @@ class MyRidersScreen extends StatelessWidget {
         builder: (context, _) => KivoPage(
           title: 'My Riders',
           children: [
-            if (store.riders.isEmpty)
+            if (store.myRiders.isEmpty)
               const EmptyState('You have not added any riders yet.'),
-            for (final r in store.riders)
+            for (final r in store.myRiders) ...[
               KivoTile(
                 leading: Avatar(r.name),
                 title: r.name,
-                subtitle: r.phone,
+                subtitle: r.usesApp ? '${r.phone} · On KIVO Rider' : r.phone,
                 trailing: IconButton(
                   tooltip: 'Call ${r.name}',
                   icon: const Icon(Icons.call_outlined),
                   onPressed: () => callNumber(context, r.phone),
                 ),
               ),
+              if (!r.usesApp && r.inviteCode != null) _InviteCard(r),
+            ],
             const SizedBox(height: 8),
             FilledButton(
               onPressed: () => push<void>(context, const AddRiderScreen()),
@@ -139,5 +183,43 @@ class _AddRiderScreenState extends State<AddRiderScreen> {
           const SizedBox(height: 20),
           BusyButton(label: 'Save Rider', onPressed: _save),
         ],
+      );
+}
+
+/// The code a rider types in KIVO Rider to join this business.
+class _InviteCard extends StatelessWidget {
+  const _InviteCard(this.rider);
+
+  final Rider rider;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        decoration: BoxDecoration(
+            color: KivoColors.lavender, borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          Expanded(
+            child: Text('Invite code: ${rider.inviteCode}',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+          IconButton(
+            tooltip: 'Copy code',
+            icon: const Icon(Icons.copy_rounded),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: rider.inviteCode!));
+              if (context.mounted) toast(context, 'Code copied');
+            },
+          ),
+          IconButton(
+            tooltip: 'Text it to ${rider.name}',
+            icon: const Icon(Icons.sms_rounded),
+            onPressed: () => sendText(
+                context,
+                rider.phone,
+                'Join ${store.business?.name ?? 'us'} on KIVO Rider. In Profile > Settings, '
+                    'enter invite code ${rider.inviteCode}'),
+          ),
+        ]),
       );
 }

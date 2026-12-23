@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
 import '../maps.dart';
 import '../shared.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import 'business.dart';
 import 'create_delivery.dart';
 import 'deliveries.dart';
@@ -22,11 +24,38 @@ class TrackingScreen extends StatefulWidget {
 class _TrackingScreenState extends State<TrackingScreen> {
   static const _openSize = 0.46;
   RouteInfo? _route;
+  RiderSpot? _spot;
+  Timer? _timer;
+  bool _polling = false;
 
   @override
   void initState() {
     super.initState();
     _loadRoute();
+    _poll();
+    _timer = Timer.periodic(const Duration(seconds: 8), (_) => _poll());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  /// Picks up the rider's progress and position.
+  Future<void> _poll() async {
+    final d = store.deliveryById(widget.deliveryId);
+    if (_polling || d == null || !d.status.isActive) return;
+    _polling = true;
+    try {
+      await store.refresh(d.id);
+      final spot = await store.riderLocation(d.id);
+      if (mounted) setState(() => _spot = spot);
+    } catch (_) {
+      // Keep what is on screen; the next tick tries again.
+    } finally {
+      _polling = false;
+    }
   }
 
   Future<void> _loadRoute() async {
@@ -75,6 +104,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 pickup: d.pickupPoint,
                 dropoff: d.dropoffPoint,
                 route: _route,
+                riders: [
+                  if (_spot != null && d.status.isActive) MapRider(_spot!.point),
+                ],
                 centre: d.pickupPoint ?? store.business?.point,
                 bottomPadding: height * _openSize,
               ),
@@ -96,9 +128,29 @@ class _TrackingScreenState extends State<TrackingScreen> {
     );
   }
 
+  String _seen(DateTime at) {
+    final minutes = DateTime.now().difference(at).inMinutes;
+    return minutes < 1 ? 'Live location: just now' : 'Last location: $minutes min ago';
+  }
+
   Widget _panel(BuildContext context, Delivery d, ScrollController scroll) {
     final rider = store.riderById(d.riderId);
     final route = _route;
+    final otp = store.otps[d.id];
+    final usesApp = rider?.usesApp ?? false;
+    // With KIVO Rider the customer's code finishes the job, unless the rider is stuck.
+    final manual = !usesApp || d.riderStage == 'failed' || (otp?.locked ?? false);
+    final stage = switch (d.riderStage) {
+      'accepted' => 'Rider accepted and is heading to pickup',
+      'at_pickup' => 'Rider is at the pickup',
+      'picked_up' => 'Rider picked up the package',
+      'at_customer' => 'Rider is with the customer',
+      'completed' => 'Confirmed with the customer\'s code',
+      'failed' => 'Rider could not deliver: ${d.failReason ?? 'no reason given'}',
+      _ => usesApp && d.status == DeliveryStatus.pending
+          ? 'Waiting for the rider to accept'
+          : null,
+    };
     return Container(
       decoration: BoxDecoration(
         color: KivoColors.card,
@@ -157,8 +209,19 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 Avatar(rider?.name ?? '?'),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(rider?.name ?? 'No rider yet',
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(rider?.name ?? 'No rider yet',
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      if (stage != null)
+                        Text(stage,
+                            style: TextStyle(fontSize: 12, color: KivoColors.muted)),
+                      if (_spot != null && d.status.isActive)
+                        Text(_seen(_spot!.updatedAt!),
+                            style: TextStyle(fontSize: 12, color: KivoColors.muted)),
+                    ],
+                  ),
                 ),
                 if (rider != null) ...[
                   IconButton.filled(
@@ -177,18 +240,64 @@ class _TrackingScreenState extends State<TrackingScreen> {
             ),
           ),
           const SizedBox(height: 14),
+          if (otp != null && d.status.isActive) ...[
+            KivoTile(
+              icon: Icons.lock_rounded,
+              title: 'Delivery code: ${otp.code}',
+              subtitle: otp.locked
+                  ? 'Locked after 5 wrong tries'
+                  : 'Give it only to the customer',
+              trailing: IconButton(
+                tooltip: 'Text the code to the customer',
+                icon: const Icon(Icons.sms_rounded),
+                onPressed: () => sendText(
+                    context,
+                    d.phone,
+                    '${store.business?.name ?? 'KIVO'}: your delivery ${d.code} code is '
+                        '${otp.code}. Give it to the rider only when you receive your package.'),
+              ),
+            ),
+          ],
+          if (d.status == DeliveryStatus.pending && rider == null)
+            KivoCard(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: SwitchListTile(
+                title: const Text('Open to independent riders'),
+                value: d.openToAll,
+                onChanged: (v) async {
+                  try {
+                    await store.setOpen(d, v);
+                  } catch (e) {
+                    if (context.mounted) toast(context, errorText(e));
+                  }
+                },
+              ),
+            ),
           if (d.status == DeliveryStatus.pending && rider == null)
             FilledButton(
                 onPressed: () => chooseRider(context, d), child: const Text('Assign a Rider')),
           if (d.status == DeliveryStatus.pending && rider != null) ...[
-            BusyButton(
-                key: const ValueKey('pickup'),
-                label: 'Mark as Picked Up',
-                onPressed: () => store.setStatus(d, DeliveryStatus.inTransit)),
+            if (!usesApp)
+              BusyButton(
+                  key: const ValueKey('pickup'),
+                  label: 'Mark as Picked Up',
+                  onPressed: () => store.setStatus(d, DeliveryStatus.inTransit)),
             TextButton(
                 onPressed: () => chooseRider(context, d), child: const Text('Change rider')),
           ],
-          if (d.status == DeliveryStatus.inTransit || d.status == DeliveryStatus.delayed)
+          if (d.riderStage == 'failed' && d.status == DeliveryStatus.delayed)
+            TextButton(
+              onPressed: () async {
+                try {
+                  await store.reassign(d);
+                } catch (e) {
+                  if (context.mounted) toast(context, errorText(e));
+                }
+              },
+              child: const Text('Give it to another rider'),
+            ),
+          if (manual &&
+              (d.status == DeliveryStatus.inTransit || d.status == DeliveryStatus.delayed))
             BusyButton(
                 key: const ValueKey('delivered'),
                 label: 'Mark as Delivered',

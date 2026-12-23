@@ -10,6 +10,15 @@ import 'create_delivery.dart';
 import 'tracking.dart';
 
 /// Opens the phone's dialler with the number filled in.
+/// Opens the phone's messaging app with the text already typed.
+Future<void> sendText(BuildContext context, String phone, String message) async {
+  final ok = await launchUrl(Uri(
+      scheme: 'sms',
+      path: phone.replaceAll(' ', ''),
+      query: 'body=${Uri.encodeComponent(message)}'));
+  if (!ok && context.mounted) toast(context, 'Could not open messages');
+}
+
 Future<void> callNumber(BuildContext context, String phone) async {
   final ok = await launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(' ', '')));
   if (!ok && context.mounted) toast(context, 'Could not open the phone app');

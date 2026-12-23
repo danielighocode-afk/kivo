@@ -122,7 +122,7 @@ class ProfileScreen extends StatelessWidget {
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         children: [
-                          for (final r in store.riders)
+                          for (final r in store.myRiders)
                             _RiderChip(r.name,
                                 onTap: () => push<void>(context, const MyRidersScreen())),
                           _RiderChip('Add',
