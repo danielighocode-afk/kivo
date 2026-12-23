@@ -23,6 +23,7 @@ jobs:
         run: |
           flutter create . --platforms=android --org com.kivo --project-name kivo_business
           rm -f test/widget_test.dart
+          cp -r android_icons/. android/app/src/main/res/
           manifest=android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$manifest"
           sed -i 's|android:label="[^"]*"|android:label="KIVO Business"|' "$manifest"
