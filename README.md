@@ -1,6 +1,6 @@
 # KIVO Business (stage 3: connected to Supabase)
 
-Not yet compiled or run.
+Stage 4 adds the redesign, animations and a Mapbox route map.
 
 ## Before first run
 

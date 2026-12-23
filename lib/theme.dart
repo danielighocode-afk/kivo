@@ -24,6 +24,7 @@ const softShadow = [
 ThemeData kivoTheme() {
   final base = ThemeData(
     useMaterial3: true,
+    fontFamily: 'Jakarta',
     colorScheme: ColorScheme.fromSeed(
       seedColor: KivoColors.purple,
       primary: KivoColors.purple,
@@ -41,6 +42,9 @@ ThemeData kivoTheme() {
       bodyColor: KivoColors.navy,
       displayColor: KivoColors.navy,
     ),
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: _SlideFade(),
+    }),
     appBarTheme: const AppBarTheme(
       backgroundColor: KivoColors.background,
       foregroundColor: KivoColors.navy,
@@ -65,4 +69,22 @@ ThemeData kivoTheme() {
       focusedErrorBorder: border(KivoColors.red),
     ),
   );
+}
+
+/// New screens slide in slightly while fading.
+class _SlideFade extends PageTransitionsBuilder {
+  const _SlideFade();
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
+      Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    final curve = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: curve,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0.12, 0), end: Offset.zero).animate(curve),
+        child: child,
+      ),
+    );
+  }
 }

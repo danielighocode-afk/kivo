@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data.dart';
+import '../motion.dart';
 import '../shared.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -26,24 +27,25 @@ class _HomeShellState extends State<HomeShell> {
       future: _loading,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(body: SafeArea(child: Skeleton()));
         }
         if (snapshot.hasError) {
           return Scaffold(
             body: SafeArea(
               child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    EmptyState(Icons.cloud_off_rounded, errorText(snapshot.error!)),
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _loading = store.load();
-                      }),
-                      child: const Text('Try again'),
-                    ),
-                    TextButton(onPressed: () => signOut(context), child: const Text('Log out')),
-                  ],
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      EmptyState(errorText(snapshot.error!)),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _loading = store.load();
+                        }),
+                        child: const Text('Try again'),
+                      ),
+                      TextButton(onPressed: () => signOut(context), child: const Text('Log out')),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -57,135 +59,345 @@ class _HomeShellState extends State<HomeShell> {
   Widget _shell() {
     final page = switch (_tab) {
       1 => const AllDeliveriesScreen(),
-      2 => const FindRiderScreen(),
-      3 => const AnalyticsScreen(),
-      4 => const ProfileScreen(),
-      _ => const SafeArea(child: _Dashboard()),
+      2 => const AnalyticsScreen(),
+      3 => const ProfileScreen(),
+      _ => const _Dashboard(),
     };
     return Scaffold(
-      body: page,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        backgroundColor: Colors.white,
-        indicatorColor: KivoColors.lavender,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.local_shipping_outlined), label: 'Deliveries'),
-          NavigationDestination(
-            icon: CircleAvatar(
-              backgroundColor: KivoColors.purple,
-              child: Icon(Icons.near_me_rounded, color: Colors.white),
-            ),
-            label: 'Find Rider',
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 280),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(begin: const Offset(0, 0.03), end: Offset.zero)
+                .animate(animation),
+            child: child,
           ),
-          NavigationDestination(icon: Icon(Icons.bar_chart_rounded), label: 'Analytics'),
-          NavigationDestination(icon: Icon(Icons.person_outline_rounded), label: 'Profile'),
-        ],
+        ),
+        child: KeyedSubtree(key: ValueKey(_tab), child: page),
+      ),
+      bottomNavigationBar: _NavBar(
+        selected: _tab,
+        onSelect: (i) => setState(() => _tab = i),
       ),
     );
   }
 }
 
-class _Dashboard extends StatelessWidget {
+class _NavBar extends StatelessWidget {
+  const _NavBar({required this.selected, required this.onSelect});
+
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  Widget _item(int index, IconData icon, String label) {
+    final on = index == selected;
+    final color = on ? Colors.white : Colors.white54;
+    return Expanded(
+      child: Pressable(
+        onTap: () => onSelect(index),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.symmetric(horizontal: on ? 16 : 6, vertical: 4),
+              decoration: BoxDecoration(
+                  color: on ? KivoColors.purple : Colors.transparent,
+                  borderRadius: BorderRadius.circular(20)),
+              child: Icon(icon, color: color),
+            ),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(color: color, fontSize: 11)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          decoration: BoxDecoration(
+              color: KivoColors.navy, borderRadius: BorderRadius.circular(36)),
+          child: Row(
+            children: [
+              _item(0, Icons.home_rounded, 'Home'),
+              _item(1, Icons.inventory_2_rounded, 'Deliveries'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Pressable(
+                  onTap: () => startDelivery(context),
+                  child: Semantics(
+                    label: 'Create delivery',
+                    child: const CircleAvatar(
+                      radius: 27,
+                      backgroundColor: KivoColors.orange,
+                      child: CircleAvatar(
+                        radius: 23,
+                        backgroundColor: Colors.white,
+                        child: Icon(Icons.add_rounded, color: KivoColors.navy, size: 30),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              _item(2, Icons.bar_chart_rounded, 'Analytics'),
+              _item(3, Icons.person_rounded, 'Profile'),
+            ],
+          ),
+        ),
+      );
+}
+
+class _Dashboard extends StatefulWidget {
   const _Dashboard();
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: store,
-        builder: (context, _) => RefreshIndicator(
-          onRefresh: () async {
-            try {
-              await store.load();
-            } catch (e) {
-              if (context.mounted) toast(context, errorText(e));
-            }
-          },
-          child: _content(context),
+  State<_Dashboard> createState() => _DashboardState();
+}
+
+class _DashboardState extends State<_Dashboard> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        bottom: false,
+        child: ListenableBuilder(
+          listenable: store,
+          builder: (context, _) => RefreshIndicator(
+            onRefresh: () async {
+              try {
+                await store.load();
+              } catch (e) {
+                if (context.mounted) toast(context, errorText(e));
+              }
+            },
+            child: _content(context),
+          ),
         ),
       );
 
   Widget _content(BuildContext context) {
     final business = store.business;
     final active = store.deliveries.where((d) => d.status.isActive).toList();
-    final stats = [
-      (Icons.local_shipping_rounded, DeliveryStatus.delivered, 'Delivered'),
-      (Icons.send_rounded, DeliveryStatus.inTransit, 'In Transit'),
-      (Icons.schedule_rounded, DeliveryStatus.pending, 'Pending'),
-      (Icons.warning_rounded, DeliveryStatus.delayed, 'Delayed'),
-    ];
+    final current = active.isEmpty ? null : active.first;
+    final q = _query.trim().toLowerCase();
+    final found = store.deliveries
+        .where((d) => '${d.code} ${d.recipient}'.toLowerCase().contains(q))
+        .take(q.isEmpty ? 5 : 20)
+        .toList();
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       children: [
-        Row(
-          children: [
-            const KivoLogo(size: 24),
-            const Spacer(),
-            IconButton(
-              tooltip: 'Notifications',
-              icon: const Icon(Icons.notifications_none_rounded),
-              onPressed: () => push<void>(context, const NotificationsScreen()),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text('Hello, ${business?.name ?? ''} 👋',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 16),
-        if (business != null && business.address == null)
-          KivoTile(
-            icon: Icons.location_on_rounded,
-            title: 'Add your business address',
-            subtitle: 'Needed before your first delivery',
-            onTap: () => push<void>(context, const VerificationScreen()),
-          ),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: KivoColors.heroGradient,
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: softShadow,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Appear(
+          child: Row(
             children: [
-              const Text('Total Deliveries', style: TextStyle(color: Colors.white70)),
-              Text('${store.deliveries.length}',
-                  style: const TextStyle(
-                      color: Colors.white, fontSize: 40, fontWeight: FontWeight.w800)),
+              const CircleAvatar(
+                radius: 22,
+                backgroundColor: Colors.white,
+                child: KivoMark(size: 28),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Pressable(
+                  onTap: () => push<void>(context, const VerificationScreen()),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Hello, ${business?.name ?? ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, color: KivoColors.muted)),
+                      Text(business?.address ?? 'Add your business address',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton.filled(
+                tooltip: 'Notifications',
+                style: IconButton.styleFrom(
+                    backgroundColor: Colors.white, foregroundColor: KivoColors.navy),
+                icon: const Icon(Icons.notifications_none_rounded),
+                onPressed: () => push<void>(context, const NotificationsScreen()),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            for (final (i, s) in stats.indexed) ...[
-              if (i > 0) const SizedBox(width: 8),
-              StatBox('${store.count(s.$2)}', s.$3, icon: s.$1, color: s.$2.color),
-            ],
-          ],
+        const SizedBox(height: 16),
+        Appear(
+          order: 1,
+          child: TextField(
+            onChanged: (v) => setState(() => _query = v),
+            decoration: const InputDecoration(
+                hintText: 'Search by ID or customer', prefixIcon: Icon(Icons.search_rounded)),
+          ),
         ),
-        const SectionTitle('Quick Actions'),
-        KivoTile(
-          icon: Icons.add_rounded,
-          title: 'Create Delivery',
-          onTap: () => startDelivery(context),
-        ),
-        KivoTile(
-          icon: Icons.groups_rounded,
-          title: 'Manage My Riders',
-          onTap: () => push<void>(context, const MyRidersScreen()),
-        ),
-        KivoTile(
-          icon: Icons.search_rounded,
-          title: 'Find a Rider (On-Demand)',
-          onTap: () => push<void>(context, const FindRiderScreen()),
-        ),
-        const SectionTitle('Active Deliveries'),
-        if (active.isEmpty)
-          const EmptyState(Icons.local_shipping_outlined, 'No active deliveries yet.'),
-        for (final d in active) DeliveryTile(d),
+        const SizedBox(height: 16),
+        if (q.isEmpty) ...[
+          Appear(
+            order: 2,
+            child: Row(
+              children: [
+                Expanded(
+                  child: _HeroCard(
+                    title: 'New\nDelivery',
+                    image: 'assets/images/scooter.png',
+                    onTap: () => startDelivery(context),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _HeroCard(
+                    title: 'My\nRiders',
+                    image: 'assets/images/rider.png',
+                    onTap: () => push<void>(context, const MyRidersScreen()),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Appear(
+            order: 3,
+            child: Row(
+              children: [
+                _stat('Delivered', DeliveryStatus.delivered),
+                _stat('In Transit', DeliveryStatus.inTransit),
+                _stat('Pending', DeliveryStatus.pending),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Appear(
+            order: 4,
+            child: KivoTile(
+              icon: Icons.person_search_rounded,
+              title: 'Find an independent rider',
+              onTap: () => push<void>(context, const FindRiderScreen()),
+            ),
+          ),
+          const SectionTitle('Current Delivery'),
+          Appear(
+            order: 5,
+            child: current == null
+                ? const EmptyState('No active deliveries yet.')
+                : _CurrentCard(current),
+          ),
+          const SectionTitle('Recent Deliveries'),
+        ],
+        if (found.isEmpty && q.isNotEmpty) const EmptyState('No delivery matches your search.'),
+        if (found.isEmpty && q.isEmpty)
+          const Text('Your deliveries will show here.',
+              style: TextStyle(color: KivoColors.muted)),
+        for (final (i, d) in found.indexed)
+          Appear(key: ValueKey(d.id), order: i + 5, child: DeliveryTile(d)),
       ],
     );
   }
+
+  Widget _stat(String label, DeliveryStatus status) => Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: KivoCard(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Column(
+              children: [
+                CountUp(store.count(status),
+                    style: TextStyle(
+                        fontSize: 22, fontWeight: FontWeight.w800, color: status.color)),
+                Text(label, style: const TextStyle(fontSize: 11, color: KivoColors.muted)),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.title, required this.image, required this.onTap});
+
+  final String title;
+  final String image;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        child: Container(
+          height: 156,
+          decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: softShadow),
+          child: Stack(
+            children: [
+              Positioned(
+                right: 4,
+                bottom: 0,
+                height: 112,
+                child: Image.asset(image),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(title,
+                    style: const TextStyle(
+                        fontSize: 16, height: 1.2, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _CurrentCard extends StatelessWidget {
+  const _CurrentCard(this.delivery);
+
+  final Delivery delivery;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: () => openDelivery(context, delivery),
+        child: KivoCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(delivery.code,
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                        Text(delivery.recipient,
+                            style: const TextStyle(color: KivoColors.muted)),
+                        Text(delivery.status.label,
+                            style: TextStyle(
+                                color: delivery.status.color, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                  Image.asset('assets/images/box.png', height: 90),
+                ],
+              ),
+              const SizedBox(height: 14),
+              DeliveryProgress(delivery.status),
+              const SizedBox(height: 10),
+              Text('To: ${delivery.address}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: KivoColors.muted)),
+            ],
+          ),
+        ),
+      );
 }

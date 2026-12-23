@@ -11,6 +11,19 @@ dependencies:
     sdk: flutter
   supabase_flutter: ^2.18.3
   url_launcher: ^6.3.0
+  flutter_map: ^8.2.1
+  latlong2: ^0.9.1
+  http: ^1.2.0
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/
+  fonts:
+    - family: Jakarta
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans-400.ttf
+        - asset: assets/fonts/PlusJakartaSans-700.ttf
+          weight: 700
+        - asset: assets/fonts/PlusJakartaSans-800.ttf
+          weight: 800

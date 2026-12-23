@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../shared.dart';
 import '../theme.dart';
-import 'deliveries.dart';
+import 'tracking.dart';
 import 'riders.dart';
 import 'verification.dart';
 
@@ -49,7 +49,7 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
     );
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-      builder: (_) => DeliveryDetailsScreen(deliveryId: delivery.id),
+      builder: (_) => TrackingScreen(deliveryId: delivery.id),
     ));
   }
 
@@ -118,7 +118,7 @@ void chooseRider(BuildContext context, Delivery delivery) {
           children: [
             const SectionTitle('Assign one of my riders'),
             if (store.riders.isEmpty)
-              const EmptyState(Icons.groups_rounded, 'You have not added any riders yet.'),
+              const EmptyState('You have not added any riders yet.'),
             for (final r in store.riders)
               KivoTile(
                 leading: Avatar(r.name),

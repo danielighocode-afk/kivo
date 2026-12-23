@@ -1,15 +1,78 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
+import '../motion.dart';
 import '../shared.dart';
 import '../theme.dart';
-import 'business.dart';
+import '../widgets.dart';
 import 'create_delivery.dart';
+import 'tracking.dart';
 
 /// Opens the phone's dialler with the number filled in.
 Future<void> callNumber(BuildContext context, String phone) async {
   final ok = await launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(' ', '')));
   if (!ok && context.mounted) toast(context, 'Could not open the phone app');
+}
+
+void openDelivery(BuildContext context, Delivery d) =>
+    push<void>(context, TrackingScreen(deliveryId: d.id));
+
+/// Created, picked up, delivered: the three steps the database records.
+class DeliveryProgress extends StatelessWidget {
+  const DeliveryProgress(this.status, {super.key, this.dark = false});
+
+  final DeliveryStatus status;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final step = switch (status) {
+      DeliveryStatus.pending || DeliveryStatus.cancelled => 0,
+      DeliveryStatus.inTransit || DeliveryStatus.delayed => 1,
+      DeliveryStatus.delivered => 2,
+    };
+    final off = dark ? Colors.white24 : const Color(0xFFD9D4EC);
+    final labels = ['Created', 'Picked up', 'Delivered'];
+    return Column(
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: step / 2),
+          duration: const Duration(milliseconds: 900),
+          curve: Curves.easeInOutCubic,
+          builder: (context, value, _) => Row(
+            children: [
+              for (var i = 0; i < 3; i++) ...[
+                if (i > 0)
+                  Expanded(
+                    child: LinearProgressIndicator(
+                      value: (value * 2 - (i - 1)).clamp(0.0, 1.0),
+                      minHeight: 4,
+                      color: KivoColors.orange,
+                      backgroundColor: off,
+                    ),
+                  ),
+                CircleAvatar(
+                  radius: 11,
+                  backgroundColor: i <= step ? KivoColors.orange : off,
+                  child: const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (final label in labels)
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 11, color: dark ? Colors.white70 : KivoColors.muted)),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 class DeliveryTile extends StatelessWidget {
@@ -18,12 +81,51 @@ class DeliveryTile extends StatelessWidget {
   final Delivery delivery;
 
   @override
-  Widget build(BuildContext context) => KivoTile(
-        leading: Avatar(delivery.recipient),
-        title: '${delivery.code} · ${delivery.recipient}',
-        subtitle: delivery.status.label,
-        subtitleColor: delivery.status.color,
-        onTap: () => push<void>(context, DeliveryDetailsScreen(deliveryId: delivery.id)),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Pressable(
+          onTap: () => openDelivery(context, delivery),
+          child: KivoCard(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                      color: KivoColors.lavender, borderRadius: BorderRadius.circular(18)),
+                  child: Image.asset('assets/images/box.png'),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(delivery.code, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text('${delivery.recipient} · ${delivery.address}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, color: KivoColors.muted)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                      color: delivery.status.color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20)),
+                  child: Text(delivery.status.label,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: delivery.status.color)),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
 }
 
@@ -82,101 +184,9 @@ class _AllDeliveriesScreenState extends State<AllDeliveriesScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (list.isEmpty)
-                const EmptyState(Icons.local_shipping_outlined, 'No deliveries here yet.'),
-              for (final d in list) DeliveryTile(d),
-            ],
-          );
-        },
-      );
-}
-
-class DeliveryDetailsScreen extends StatelessWidget {
-  const DeliveryDetailsScreen({super.key, required this.deliveryId});
-
-  final String deliveryId;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: store,
-        builder: (context, _) {
-          final d = store.deliveryById(deliveryId);
-          if (d == null) {
-            return const KivoPage(title: 'Delivery', children: [
-              EmptyState(Icons.search_off_rounded, 'Delivery not found.'),
-            ]);
-          }
-          final rider = store.riderById(d.riderId);
-          return KivoPage(
-            title: d.code,
-            children: [
-              KivoTile(
-                  icon: Icons.local_shipping_rounded,
-                  title: d.status.label,
-                  subtitle: '${d.preference} · ${shortDate(d.createdAt)}',
-                  subtitleColor: d.status.color),
-              KivoTile(icon: Icons.storefront_rounded, title: 'Pickup', subtitle: d.pickup),
-              KivoTile(
-                icon: Icons.person_rounded,
-                title: '${d.recipient} · ${d.phone}',
-                subtitle: d.address,
-                trailing: IconButton(
-                  tooltip: 'Call recipient',
-                  icon: const Icon(Icons.call_outlined),
-                  onPressed: () => callNumber(context, d.phone),
-                ),
-              ),
-              KivoTile(
-                icon: Icons.delivery_dining_rounded,
-                title: rider?.name ?? 'No rider yet',
-                subtitle: rider?.phone,
-                trailing: rider == null
-                    ? null
-                    : IconButton(
-                        tooltip: 'Call rider',
-                        icon: const Icon(Icons.call_outlined),
-                        onPressed: () => callNumber(context, rider.phone),
-                      ),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                    'Live tracking and tracking links arrive with the KIVO Rider app. '
-                    'For now, update the status here.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: KivoColors.muted, fontSize: 13)),
-              ),
-              if (d.status == DeliveryStatus.pending && rider == null)
-                FilledButton(
-                    onPressed: () => chooseRider(context, d), child: const Text('Assign a Rider')),
-              if (d.status == DeliveryStatus.pending && rider != null) ...[
-                BusyButton(
-                    key: const ValueKey('pickup'),
-                    label: 'Mark as Picked Up',
-                    onPressed: () => store.setStatus(d, DeliveryStatus.inTransit)),
-                TextButton(
-                    onPressed: () => chooseRider(context, d), child: const Text('Change rider')),
-              ],
-              if (d.status == DeliveryStatus.inTransit || d.status == DeliveryStatus.delayed)
-                BusyButton(
-                    key: const ValueKey('delivered'),
-                    label: 'Mark as Delivered',
-                    onPressed: () => store.setStatus(d, DeliveryStatus.delivered)),
-              TextButton(
-                  onPressed: () => push<void>(context, DisputeScreen(deliveryId: d.id)),
-                  child: const Text('Report a problem')),
-              if (d.status == DeliveryStatus.pending)
-                TextButton(
-                  onPressed: () async {
-                    try {
-                      await store.setStatus(d, DeliveryStatus.cancelled);
-                    } catch (e) {
-                      if (context.mounted) toast(context, errorText(e));
-                    }
-                  },
-                  style: TextButton.styleFrom(foregroundColor: KivoColors.red),
-                  child: const Text('Cancel delivery'),
-                ),
+              if (list.isEmpty) const EmptyState('No deliveries here yet.'),
+              for (final (i, d) in list.indexed)
+                Appear(key: ValueKey('$_filter-${d.id}'), order: i, child: DeliveryTile(d)),
             ],
           );
         },

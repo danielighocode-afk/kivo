@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data.dart';
+import '../motion.dart';
 import '../shared.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -35,26 +36,202 @@ class ProfileScreen extends StatelessWidget {
           Widget item(IconData icon, String title, Widget screen) =>
               KivoTile(icon: icon, title: title, onTap: () => push<void>(context, screen));
           final free = business.trialEndsAt.isAfter(DateTime.now());
-          return KivoPage(
-            title: 'My Business',
+          final total = store.deliveries.length;
+          final delivered = store.count(DeliveryStatus.delivered);
+          final active = store.deliveries.where((d) => d.status.isActive).length;
+          final assigned = store.deliveries.where((d) => d.riderId != null).length;
+          return ListView(
+            padding: EdgeInsets.zero,
             children: [
-              KivoTile(
-                  icon: Icons.storefront_rounded,
-                  title: business.name,
-                  subtitle: free
-                      ? 'Free until ${shortDate(business.trialEndsAt)}'
-                      : 'Free period ended'),
-              item(Icons.badge_outlined, 'Business Details', const VerificationScreen()),
-              item(Icons.groups_rounded, 'Rider Management', const MyRidersScreen()),
-              item(Icons.account_balance_wallet_outlined, 'Payments', const PaymentsScreen()),
-              item(Icons.notifications_none_rounded, 'Notifications', const NotificationsScreen()),
-              item(Icons.gavel_rounded, 'Disputes', const DisputesScreen()),
-              item(Icons.help_outline_rounded, 'Help & Support', const HelpScreen()),
-              KivoTile(
-                  icon: Icons.logout_rounded, title: 'Log Out', onTap: () => signOut(context)),
+              SizedBox(
+                height: 250,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 196,
+                      child: Image.asset('assets/images/banner.jpg', fit: BoxFit.cover),
+                    ),
+                    const Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Appear(
+                        child: CircleAvatar(
+                          radius: 56,
+                          backgroundColor: Colors.white,
+                          child: CircleAvatar(
+                            radius: 50,
+                            backgroundColor: KivoColors.lavender,
+                            child: Icon(Icons.storefront_rounded,
+                                size: 48, color: KivoColors.purple),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(business.name,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: [
+                        _Badge(
+                            free
+                                ? 'Free until ${shortDate(business.trialEndsAt)}'
+                                : 'Free period ended',
+                            KivoColors.purple,
+                            Colors.white),
+                        _Badge(
+                            business.verification == 'verified' ? 'Verified' : 'Not verified',
+                            KivoColors.lavender,
+                            KivoColors.navy),
+                      ],
+                    ),
+                    const SectionTitle('My Riders'),
+                    SizedBox(
+                      height: 96,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          for (final r in store.riders)
+                            _RiderChip(r.name,
+                                onTap: () => push<void>(context, const MyRidersScreen())),
+                          _RiderChip('Add',
+                              icon: Icons.add_rounded,
+                              onTap: () => push<void>(context, const AddRiderScreen())),
+                        ],
+                      ),
+                    ),
+                    const SectionTitle('My Progress'),
+                    Appear(
+                      order: 2,
+                      child: Row(
+                        children: [
+                          _Ring('Delivered', delivered, total, KivoColors.purple),
+                          _Ring('Assigned', assigned, total, KivoColors.orange),
+                          _Ring('Active', active, total, KivoColors.green),
+                        ],
+                      ),
+                    ),
+                    const SectionTitle('Account'),
+                    item(Icons.badge_outlined, 'Business Details', const VerificationScreen()),
+                    item(Icons.account_balance_wallet_outlined, 'Payments',
+                        const PaymentsScreen()),
+                    item(Icons.notifications_none_rounded, 'Notifications',
+                        const NotificationsScreen()),
+                    item(Icons.gavel_rounded, 'Disputes', const DisputesScreen()),
+                    item(Icons.help_outline_rounded, 'Help & Support', const HelpScreen()),
+                    KivoTile(
+                        icon: Icons.logout_rounded,
+                        title: 'Log Out',
+                        onTap: () => signOut(context)),
+                  ],
+                ),
+              ),
             ],
           );
         },
+      );
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge(this.text, this.background, this.foreground);
+
+  final String text;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration:
+            BoxDecoration(color: background, borderRadius: BorderRadius.circular(10)),
+        child: Text(text, style: TextStyle(color: foreground, fontSize: 12)),
+      );
+}
+
+class _RiderChip extends StatelessWidget {
+  const _RiderChip(this.name, {required this.onTap, this.icon});
+
+  final String name;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        child: SizedBox(
+          width: 76,
+          child: Column(
+            children: [
+              icon == null
+                  ? Avatar(name, radius: 30)
+                  : CircleAvatar(
+                      radius: 30,
+                      backgroundColor: KivoColors.purple,
+                      child: Icon(icon, color: Colors.white)),
+              const SizedBox(height: 6),
+              Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12)),
+            ],
+          ),
+        ),
+      );
+}
+
+/// Share of all deliveries, drawn as a ring that fills up.
+class _Ring extends StatelessWidget {
+  const _Ring(this.label, this.part, this.total, this.color);
+
+  final String label;
+  final int part;
+  final int total;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Column(
+          children: [
+            Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: total == 0 ? 0.0 : part / total),
+              duration: const Duration(milliseconds: 1100),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => SizedBox.square(
+                dimension: 82,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CircularProgressIndicator(
+                      value: value,
+                      strokeWidth: 8,
+                      strokeCap: StrokeCap.round,
+                      color: color,
+                      backgroundColor: const Color(0xFFEAE8F0),
+                    ),
+                    Center(
+                      child: Text('${(value * 100).round()}%',
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       );
 }
 
@@ -75,14 +252,14 @@ class PaymentsScreen extends StatelessWidget {
               Row(children: [StatBox(naira(due), 'Owed to independent riders')]),
               const SectionTitle('Transaction History'),
               if (charged.isEmpty)
-                const EmptyState(Icons.payments_outlined, 'No payments yet.'),
+                const EmptyState('No payments yet.'),
               for (final d in charged)
                 KivoTile(
                   icon: Icons.payments_rounded,
                   title: '${d.code} · ${naira(d.fee)}',
                   subtitle: d.paid ? 'Paid' : 'Not paid',
                   subtitleColor: d.paid ? KivoColors.green : KivoColors.orange,
-                  onTap: () => push<void>(context, DeliveryDetailsScreen(deliveryId: d.id)),
+                  onTap: () => openDelivery(context, d),
                 ),
             ],
           );
@@ -179,7 +356,7 @@ class NotificationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const KivoPage(
         title: 'Notifications',
-        children: [EmptyState(Icons.notifications_none_rounded, 'No notifications yet.')],
+        children: [EmptyState('No notifications yet.')],
       );
 }
 
@@ -193,7 +370,7 @@ class DisputesScreen extends StatelessWidget {
           title: 'Disputes',
           children: [
             if (store.disputes.isEmpty)
-              const EmptyState(Icons.gavel_rounded, 'No disputes reported.'),
+              const EmptyState('No disputes reported.'),
             for (final p in store.disputes)
               KivoTile(
                 icon: Icons.gavel_rounded,

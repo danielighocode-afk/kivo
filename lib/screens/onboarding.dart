@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data.dart';
+import '../motion.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'auth.dart';
@@ -57,7 +58,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white70)),
               Spacer(),
-              Icon(Icons.delivery_dining_rounded, size: 150, color: Colors.white),
+              _DriveIn(),
               Spacer(),
               SizedBox(
                 width: 140,
@@ -81,12 +82,12 @@ class WelcomeScreen extends StatefulWidget {
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
   static const _pages = [
-    (Icons.storefront_rounded, 'Welcome to\nKIVO',
+    ('assets/images/scooter.png', 'Welcome to\nKIVO',
         'Manage deliveries, find riders and track in real-time.'),
-    (Icons.person_search_rounded, 'Find riders\nnearby',
-        'Use your own riders, or request an independent one when you need help.'),
-    (Icons.share_location_rounded, 'Keep customers\nupdated',
-        'Share a tracking link by WhatsApp or SMS. No app needed to view it.'),
+    ('assets/images/rider.png', 'Manage your\nriders',
+        'Add your riders, assign deliveries and follow their progress.'),
+    ('assets/images/box.png', 'Every delivery\nin one place',
+        'See routes, statuses and history for each package.'),
   ];
 
   final _controller = PageController();
@@ -117,17 +118,20 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   itemCount: _pages.length,
                   onPageChanged: (i) => setState(() => _page = i),
                   itemBuilder: (context, i) {
-                    final (icon, title, body) = _pages[i];
+                    final (image, title, body) = _pages[i];
                     return Center(
                       child: SingleChildScrollView(
                         child: Column(
                           children: [
-                            Container(
-                              width: 190,
-                              height: 190,
-                              decoration: const BoxDecoration(
-                                  color: KivoColors.lavender, shape: BoxShape.circle),
-                              child: Icon(icon, size: 100, color: KivoColors.purple),
+                            Appear(
+                              child: Container(
+                                width: 250,
+                                height: 250,
+                                padding: const EdgeInsets.all(20),
+                                decoration: const BoxDecoration(
+                                    color: KivoColors.lavender, shape: BoxShape.circle),
+                                child: Image.asset(image),
+                              ),
                             ),
                             const SizedBox(height: 32),
                             Text(title,
@@ -179,4 +183,19 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ),
     );
   }
+}
+
+/// The scooter rides in from the left on the splash screen.
+class _DriveIn extends StatelessWidget {
+  const _DriveIn();
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: -1, end: 0),
+        duration: const Duration(milliseconds: 1400),
+        curve: Curves.easeOutBack,
+        builder: (context, x, child) =>
+            Transform.translate(offset: Offset(x * 320, 0), child: child),
+        child: Image.asset('assets/images/scooter.png', height: 190),
+      );
 }

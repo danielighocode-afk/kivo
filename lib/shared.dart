@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'motion.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -81,25 +82,22 @@ class SectionTitle extends StatelessWidget {
 }
 
 class EmptyState extends StatelessWidget {
-  const EmptyState(this.icon, this.message, {super.key});
+  const EmptyState(this.message, {super.key});
 
-  final IconData icon;
   final String message;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-        child: Column(
-          children: [
-            CircleAvatar(
-              radius: 34,
-              backgroundColor: KivoColors.lavender,
-              child: Icon(icon, size: 34, color: KivoColors.purple),
-            ),
-            const SizedBox(height: 14),
-            Text(message,
-                textAlign: TextAlign.center, style: const TextStyle(color: KivoColors.muted)),
-          ],
+  Widget build(BuildContext context) => Appear(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+          child: Column(
+            children: [
+              Image.asset('assets/images/empty.png', height: 170),
+              const SizedBox(height: 10),
+              Text(message,
+                  textAlign: TextAlign.center, style: const TextStyle(color: KivoColors.muted)),
+            ],
+          ),
         ),
       );
 }

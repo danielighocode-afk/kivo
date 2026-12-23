@@ -11,9 +11,7 @@ class FindRiderScreen extends StatelessWidget {
   Widget build(BuildContext context) => const KivoPage(
         title: 'Find a Rider',
         children: [
-          EmptyState(
-              Icons.person_search_rounded,
-              'No independent riders yet.\n'
+          EmptyState('No independent riders yet.\n'
               'They will appear here once riders can register on KIVO Rider.'),
         ],
       );
@@ -29,7 +27,7 @@ class MyRidersScreen extends StatelessWidget {
           title: 'My Riders',
           children: [
             if (store.riders.isEmpty)
-              const EmptyState(Icons.groups_rounded, 'You have not added any riders yet.'),
+              const EmptyState('You have not added any riders yet.'),
             for (final r in store.riders)
               KivoTile(
                 leading: Avatar(r.name),
