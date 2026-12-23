@@ -273,6 +273,7 @@ class _DashboardState extends State<_Dashboard> {
                 _stat('Delivered', DeliveryStatus.delivered),
                 _stat('In Transit', DeliveryStatus.inTransit),
                 _stat('Pending', DeliveryStatus.pending),
+                _stat('Delayed', DeliveryStatus.delayed),
               ],
             ),
           ),
@@ -311,6 +312,7 @@ class _DashboardState extends State<_Dashboard> {
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Column(
               children: [
+                Icon(status.icon, color: status.color),
                 CountUp(store.count(status),
                     style: TextStyle(
                         fontSize: 22, fontWeight: FontWeight.w800, color: status.color)),

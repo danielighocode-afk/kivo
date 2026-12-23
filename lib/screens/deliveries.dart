@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../charts.dart';
 import '../data.dart';
 import '../motion.dart';
 import '../shared.dart';
@@ -115,11 +116,15 @@ class DeliveryTile extends StatelessWidget {
                   decoration: BoxDecoration(
                       color: delivery.status.color.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20)),
-                  child: Text(delivery.status.label,
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: delivery.status.color)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(delivery.status.icon, size: 14, color: delivery.status.color),
+                    const SizedBox(width: 4),
+                    Text(delivery.status.label,
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: delivery.status.color)),
+                  ]),
                 ),
               ],
             ),
@@ -138,6 +143,7 @@ class AllDeliveriesScreen extends StatefulWidget {
 class _AllDeliveriesScreenState extends State<AllDeliveriesScreen> {
   String _filter = 'All';
   String _query = '';
+  DeliveryStatus? _status;
 
   bool _matches(Delivery d) {
     final inFilter = switch (_filter) {
@@ -147,6 +153,7 @@ class _AllDeliveriesScreenState extends State<AllDeliveriesScreen> {
       _ => true,
     };
     return inFilter &&
+        (_status == null || d.status == _status) &&
         '${d.code} ${d.recipient}'.toLowerCase().contains(_query.toLowerCase());
   }
 
@@ -171,6 +178,15 @@ class _AllDeliveriesScreenState extends State<AllDeliveriesScreen> {
                     hintText: 'Search deliveries...', prefixIcon: Icon(Icons.search_rounded)),
               ),
               const SizedBox(height: 12),
+              StatusDonut(
+                counts: {for (final s in DeliveryStatus.values) s: store.count(s)},
+                selected: _status,
+                onSelect: (s) => setState(() {
+                  _status = _status == s ? null : s;
+                  _filter = 'All';
+                }),
+              ),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 children: [
@@ -178,14 +194,17 @@ class _AllDeliveriesScreenState extends State<AllDeliveriesScreen> {
                     ChoiceChip(
                       label: Text(f),
                       selected: _filter == f,
-                      onSelected: (_) => setState(() => _filter = f),
+                      onSelected: (_) => setState(() {
+                        _filter = f;
+                        _status = null;
+                      }),
                     ),
                 ],
               ),
               const SizedBox(height: 12),
               if (list.isEmpty) const EmptyState('No deliveries here yet.'),
               for (final (i, d) in list.indexed)
-                Appear(key: ValueKey('$_filter-${d.id}'), order: i, child: DeliveryTile(d)),
+                Appear(key: ValueKey('$_filter-$_status-${d.id}'), order: i, child: DeliveryTile(d)),
             ],
           );
         },

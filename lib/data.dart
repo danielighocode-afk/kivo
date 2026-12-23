@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'theme.dart';
@@ -6,16 +7,17 @@ import 'theme.dart';
 SupabaseClient get db => Supabase.instance.client;
 
 enum DeliveryStatus {
-  pending('pending', 'Pending Pickup', KivoColors.orange),
-  inTransit('in_transit', 'In Transit', KivoColors.purple),
-  delayed('delayed', 'Delayed', KivoColors.red),
-  delivered('delivered', 'Delivered', KivoColors.green),
-  cancelled('cancelled', 'Cancelled', KivoColors.grey);
+  pending('pending', 'Pending Pickup', KivoColors.orange, Icons.schedule_rounded),
+  inTransit('in_transit', 'In Transit', KivoColors.blue, Icons.two_wheeler_rounded),
+  delayed('delayed', 'Delayed', KivoColors.red, Icons.warning_amber_rounded),
+  delivered('delivered', 'Delivered', KivoColors.green, Icons.check_circle_rounded),
+  cancelled('cancelled', 'Cancelled', KivoColors.grey, Icons.cancel_rounded);
 
-  const DeliveryStatus(this.value, this.label, this.color);
+  const DeliveryStatus(this.value, this.label, this.color, this.icon);
   final String value;
   final String label;
   final Color color;
+  final IconData icon;
 
   bool get isActive => this == pending || this == inTransit || this == delayed;
 }

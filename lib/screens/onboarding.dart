@@ -82,11 +82,11 @@ class WelcomeScreen extends StatefulWidget {
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
   static const _pages = [
-    ('assets/images/scooter.png', 'Welcome to\nKIVO',
+    ('assets/images/welcome_store.png', 'Welcome to\nKIVO',
         'Manage deliveries, find riders and track in real-time.'),
-    ('assets/images/rider.png', 'Manage your\nriders',
+    ('assets/images/welcome_track.png', 'Manage your\nriders',
         'Add your riders, assign deliveries and follow their progress.'),
-    ('assets/images/box.png', 'Every delivery\nin one place',
+    ('assets/images/welcome_delivery.png', 'Every delivery\nin one place',
         'See routes, statuses and history for each package.'),
   ];
 
@@ -124,14 +124,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         child: Column(
                           children: [
                             Appear(
-                              child: Container(
-                                width: 250,
-                                height: 250,
-                                padding: const EdgeInsets.all(20),
-                                decoration: BoxDecoration(
-                                    color: KivoColors.lavender, shape: BoxShape.circle),
-                                child: Image.asset(image),
-                              ),
+                              child: Image.asset(image, width: 300, height: 300, fit: BoxFit.contain),
                             ),
                             const SizedBox(height: 32),
                             Text(title,

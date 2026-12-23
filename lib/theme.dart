@@ -7,6 +7,7 @@ class KivoColors {
 
   static const purple = Color(0xFF5B21E6);
   static const navy = Color(0xFF12102A);
+  static const blue = Color(0xFF2563EB);
   static const green = Color(0xFF16A34A);
   static const orange = Color(0xFFF59E0B);
   static const red = Color(0xFFDC2626);

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../charts.dart';
 import '../data.dart';
 import '../motion.dart';
 import '../shared.dart';
@@ -34,7 +35,10 @@ class ProfileScreen extends StatelessWidget {
           final business = store.business;
           if (business == null) return const SizedBox.shrink();
           Widget item(IconData icon, String title, Widget screen) =>
-              KivoTile(icon: icon, title: title, onTap: () => push<void>(context, screen));
+              KivoTile(
+                  leading: _IconTile(icon),
+                  title: title,
+                  onTap: () => push<void>(context, screen));
           final free = business.trialEndsAt.isAfter(DateTime.now());
           final total = store.deliveries.length;
           final delivered = store.count(DeliveryStatus.delivered);
@@ -53,6 +57,20 @@ class ProfileScreen extends StatelessWidget {
                       right: 0,
                       height: 196,
                       child: Image.asset('assets/images/banner.jpg', fit: BoxFit.cover),
+                    ),
+                    Positioned(
+                      top: 8,
+                      right: 12,
+                      child: SafeArea(
+                        child: IconButton.filled(
+                          tooltip: 'Settings',
+                          style: IconButton.styleFrom(
+                              backgroundColor: KivoColors.card,
+                              foregroundColor: KivoColors.purple),
+                          onPressed: () => push<void>(context, const SettingsScreen()),
+                          icon: const Icon(Icons.settings_outlined),
+                        ),
+                      ),
                     ),
                     Align(
                       alignment: Alignment.bottomCenter,
@@ -89,8 +107,9 @@ class ProfileScreen extends StatelessWidget {
                             free
                                 ? 'Free until ${shortDate(business.trialEndsAt)}'
                                 : 'Free period ended',
-                            KivoColors.purple,
-                            Colors.white),
+                            const Color(0xFFFDE68A),
+                            const Color(0xFF7C4A03),
+                            icon: Icons.workspace_premium_rounded),
                         _Badge(
                             business.verification == 'verified' ? 'Verified' : 'Not verified',
                             KivoColors.lavender,
@@ -123,31 +142,33 @@ class ProfileScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SectionTitle('Appearance'),
-                    ValueListenableBuilder<ThemeMode>(
-                      valueListenable: themeMode,
-                      builder: (context, mode, _) => SegmentedButton<ThemeMode>(
-                        segments: const [
-                          ButtonSegment(value: ThemeMode.system, label: Text('Phone')),
-                          ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                          ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-                        ],
-                        selected: {mode},
-                        onSelectionChanged: (choice) => saveThemeMode(choice.first),
-                      ),
-                    ),
                     const SectionTitle('Account'),
-                    item(Icons.badge_outlined, 'Business Details', const VerificationScreen()),
-                    item(Icons.account_balance_wallet_outlined, 'Payments',
+                    item(Icons.business_center_rounded, 'Business Information',
+                        const VerificationScreen()),
+                    item(Icons.groups_rounded, 'Rider Management', const MyRidersScreen()),
+                    item(Icons.account_balance_wallet_rounded, 'Wallet & Payments',
                         const PaymentsScreen()),
-                    item(Icons.notifications_none_rounded, 'Notifications',
+                    item(Icons.notifications_rounded, 'Notifications',
                         const NotificationsScreen()),
                     item(Icons.gavel_rounded, 'Disputes', const DisputesScreen()),
-                    item(Icons.help_outline_rounded, 'Help & Support', const HelpScreen()),
+                    item(Icons.help_rounded, 'Help & Support', const HelpScreen()),
+                    item(Icons.settings_rounded, 'Settings', const SettingsScreen()),
                     KivoTile(
-                        icon: Icons.logout_rounded,
+                        leading: const _IconTile(Icons.logout_rounded),
                         title: 'Log Out',
                         onTap: () => signOut(context)),
+                    KivoCard(
+                      color: KivoColors.lavender,
+                      onTap: () => push<void>(context, const HelpScreen()),
+                      child: const Row(children: [
+                        Icon(Icons.headset_mic_rounded, size: 36, color: KivoColors.purple),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text('Need help?\nSee answers in Help & Support',
+                              style: TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ]),
+                    ),
                   ],
                 ),
               ),
@@ -158,7 +179,9 @@ class ProfileScreen extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.text, this.background, this.foreground);
+  const _Badge(this.text, this.background, this.foreground, {this.icon});
+
+  final IconData? icon;
 
   final String text;
   final Color background;
@@ -169,7 +192,10 @@ class _Badge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration:
             BoxDecoration(color: background, borderRadius: BorderRadius.circular(10)),
-        child: Text(text, style: TextStyle(color: foreground, fontSize: 12)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: 14, color: foreground), const SizedBox(width: 4)],
+          Text(text, style: TextStyle(color: foreground, fontSize: 12)),
+        ]),
       );
 }
 
@@ -302,7 +328,6 @@ class AnalyticsScreen extends StatelessWidget {
                       d.createdAt.day == day.day)
                   .length,
           ];
-          final top = counts.fold<int>(1, (a, b) => a > b ? a : b);
           final delivered = store.count(DeliveryStatus.delivered);
           final finished = delivered + store.count(DeliveryStatus.cancelled);
           final spent = store.deliveries
@@ -313,31 +338,9 @@ class AnalyticsScreen extends StatelessWidget {
             children: [
               const SectionTitle('Deliveries created in the last 7 days'),
               KivoCard(
-                child: SizedBox(
-                  height: 160,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (var i = 0; i < 7; i++)
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Text('${counts[i]}', style: const TextStyle(fontSize: 11)),
-                              Container(
-                                height: 4 + 90 * counts[i] / top,
-                                margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                                decoration: BoxDecoration(
-                                    color: KivoColors.purple,
-                                    borderRadius: BorderRadius.circular(6)),
-                              ),
-                              Text(names[week[i].weekday - 1],
-                                  style: const TextStyle(fontSize: 11)),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
+                child: DeliveryLineChart(
+                  values: counts,
+                  labels: [for (final day in week) names[day.weekday - 1]],
                 ),
               ),
               const SizedBox(height: 12),
@@ -352,7 +355,10 @@ class AnalyticsScreen extends StatelessWidget {
               const SectionTitle('By status'),
               for (final s in DeliveryStatus.values)
                 KivoTile(
-                  icon: Icons.summarize_outlined,
+                  leading: CircleAvatar(
+                    backgroundColor: s.color.withValues(alpha: 0.12),
+                    child: Icon(s.icon, color: s.color),
+                  ),
                   title: s.label,
                   trailing: Text('${store.count(s)}',
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -460,6 +466,45 @@ class HelpScreen extends StatelessWidget {
           ExpansionTile(title: Text('What does it cost?'), children: [
             Padding(padding: EdgeInsets.all(16), child: Text('KIVO is free for 30 days from sign-up.')),
           ]),
+        ],
+      );
+}
+
+class _IconTile extends StatelessWidget {
+  const _IconTile(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+            color: KivoColors.lavender, borderRadius: BorderRadius.circular(12)),
+        child: Icon(icon, color: KivoColors.purple),
+      );
+}
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => KivoPage(
+        title: 'Settings',
+        children: [
+          const SectionTitle('Appearance'),
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: themeMode,
+            builder: (context, mode, _) => SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment(value: ThemeMode.system, label: Text('Phone')),
+                ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+                ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+              ],
+              selected: {mode},
+              onSelectionChanged: (choice) => saveThemeMode(choice.first),
+            ),
+          ),
         ],
       );
 }
