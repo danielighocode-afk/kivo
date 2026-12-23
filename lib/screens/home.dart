@@ -122,7 +122,8 @@ class _NavBar extends StatelessWidget {
           margin: const EdgeInsets.fromLTRB(14, 4, 14, 10),
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
           decoration: BoxDecoration(
-              color: KivoColors.navy, borderRadius: BorderRadius.circular(36)),
+              color: KivoColors.dark ? KivoColors.card : KivoColors.navy,
+              borderRadius: BorderRadius.circular(36)),
           child: Row(
             children: [
               _item(0, Icons.home_rounded, 'Home'),
@@ -197,9 +198,9 @@ class _DashboardState extends State<_Dashboard> {
         Appear(
           child: Row(
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 22,
-                backgroundColor: Colors.white,
+                backgroundColor: KivoColors.card,
                 child: KivoMark(size: 28),
               ),
               const SizedBox(width: 12),
@@ -212,7 +213,7 @@ class _DashboardState extends State<_Dashboard> {
                       Text('Hello, ${business?.name ?? ''}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: KivoColors.muted)),
+                          style: TextStyle(fontSize: 12, color: KivoColors.muted)),
                       Text(business?.address ?? 'Add your business address',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -224,7 +225,7 @@ class _DashboardState extends State<_Dashboard> {
               IconButton.filled(
                 tooltip: 'Notifications',
                 style: IconButton.styleFrom(
-                    backgroundColor: Colors.white, foregroundColor: KivoColors.navy),
+                    backgroundColor: KivoColors.card, foregroundColor: KivoColors.text),
                 icon: const Icon(Icons.notifications_none_rounded),
                 onPressed: () => push<void>(context, const NotificationsScreen()),
               ),
@@ -295,7 +296,7 @@ class _DashboardState extends State<_Dashboard> {
         ],
         if (found.isEmpty && q.isNotEmpty) const EmptyState('No delivery matches your search.'),
         if (found.isEmpty && q.isEmpty)
-          const Text('Your deliveries will show here.',
+          Text('Your deliveries will show here.',
               style: TextStyle(color: KivoColors.muted)),
         for (final (i, d) in found.indexed)
           Appear(key: ValueKey(d.id), order: i + 5, child: DeliveryTile(d)),
@@ -313,7 +314,7 @@ class _DashboardState extends State<_Dashboard> {
                 CountUp(store.count(status),
                     style: TextStyle(
                         fontSize: 22, fontWeight: FontWeight.w800, color: status.color)),
-                Text(label, style: const TextStyle(fontSize: 11, color: KivoColors.muted)),
+                Text(label, style: TextStyle(fontSize: 11, color: KivoColors.muted)),
               ],
             ),
           ),
@@ -334,7 +335,7 @@ class _HeroCard extends StatelessWidget {
         child: Container(
           height: 156,
           decoration: BoxDecoration(
-              color: Colors.white,
+              color: KivoColors.card,
               borderRadius: BorderRadius.circular(24),
               boxShadow: softShadow),
           child: Stack(
@@ -379,7 +380,7 @@ class _CurrentCard extends StatelessWidget {
                         Text(delivery.code,
                             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                         Text(delivery.recipient,
-                            style: const TextStyle(color: KivoColors.muted)),
+                            style: TextStyle(color: KivoColors.muted)),
                         Text(delivery.status.label,
                             style: TextStyle(
                                 color: delivery.status.color, fontWeight: FontWeight.w700)),
@@ -395,7 +396,7 @@ class _CurrentCard extends StatelessWidget {
               Text('To: ${delivery.address}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: KivoColors.muted)),
+                  style: TextStyle(fontSize: 12, color: KivoColors.muted)),
             ],
           ),
         ),

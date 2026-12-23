@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import '../data.dart';
 import '../shared.dart';
 import '../theme.dart';
 import 'tracking.dart';
+import 'picker.dart';
 import 'riders.dart';
 import 'verification.dart';
 
@@ -29,6 +31,28 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
   final _phone = TextEditingController();
   final _address = TextEditingController();
   String _preference = 'Fastest Delivery';
+  LatLng? _from = store.business?.point;
+  LatLng? _to;
+
+  Future<void> _pickFrom() async {
+    final point = await pickLocation(context,
+        title: 'Where is the pickup?', start: _from, query: store.business?.address ?? '');
+    if (point == null || !mounted) return;
+    setState(() => _from = point);
+    if (store.business?.point == null) {
+      try {
+        await store.saveBusinessPoint(point);
+      } catch (e) {
+        if (mounted) toast(context, errorText(e));
+      }
+    }
+  }
+
+  Future<void> _pickTo() async {
+    final point = await pickLocation(context,
+        title: 'Where is the drop-off?', start: _to ?? _from, query: _address.text);
+    if (point != null && mounted) setState(() => _to = point);
+  }
 
   @override
   void dispose() {
@@ -40,7 +64,13 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
 
   Future<void> _create() async {
     if (!_form.currentState!.validate()) return;
+    if (_from == null || _to == null) {
+      toast(context, 'Set both the pickup and drop-off pins on the map');
+      return;
+    }
     final delivery = await store.create(
+      from: _from!,
+      to: _to!,
       recipient: _name.text.trim(),
       phone: _phone.text.trim(),
       pickup: store.business!.address!,
@@ -73,6 +103,11 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
             icon: Icons.location_on_rounded,
             title: store.business?.name ?? '',
             subtitle: store.business?.address),
+        KivoTile(
+          icon: _from == null ? Icons.add_location_alt_rounded : Icons.check_circle_rounded,
+          title: _from == null ? 'Set pickup pin on map' : 'Pickup pin set',
+          onTap: _pickFrom,
+        ),
         const SectionTitle('Recipient Details'),
         Form(
           key: _form,
@@ -83,6 +118,11 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
               _field(_address, 'Delivery address'),
             ],
           ),
+        ),
+        KivoTile(
+          icon: _to == null ? Icons.add_location_alt_rounded : Icons.check_circle_rounded,
+          title: _to == null ? 'Set drop-off pin on map' : 'Drop-off pin set',
+          onTap: _pickTo,
         ),
         const SectionTitle('Delivery Preferences'),
         Wrap(

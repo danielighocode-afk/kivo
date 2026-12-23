@@ -128,7 +128,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                                 width: 250,
                                 height: 250,
                                 padding: const EdgeInsets.all(20),
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                     color: KivoColors.lavender, shape: BoxShape.circle),
                                 child: Image.asset(image),
                               ),
@@ -141,7 +141,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                             const SizedBox(height: 12),
                             Text(body,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 16, color: KivoColors.muted)),
+                                style: TextStyle(fontSize: 16, color: KivoColors.muted)),
                           ],
                         ),
                       ),

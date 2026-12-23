@@ -1,19 +1,30 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'config.dart';
+import 'motion.dart';
 import 'theme.dart';
 
-class RouteInfo {
-  RouteInfo(this.from, this.to, this.points, this.km, this.minutes);
+/// Used only until the phone or the business gives us a real position.
+const beninCity = LatLng(6.3350, 5.6037);
 
-  final LatLng from;
-  final LatLng to;
+class RouteInfo {
+  RouteInfo(this.points, this.km, this.minutes);
+
   final List<LatLng> points;
   final double km;
   final int minutes;
+}
+
+class Place {
+  Place(this.name, this.point);
+
+  final String name;
+  final LatLng point;
 }
 
 Future<Map<String, dynamic>> _get(Uri url) async {
@@ -22,24 +33,26 @@ Future<Map<String, dynamic>> _get(Uri url) async {
   return jsonDecode(response.body) as Map<String, dynamic>;
 }
 
-Future<LatLng?> _locate(String address) async {
+/// Address suggestions near [near]. Used to move the map, then the pin is adjusted.
+Future<List<Place>> searchPlaces(String query, LatLng near) async {
   final json = await _get(Uri.https('api.mapbox.com', '/search/geocode/v6/forward', {
-    'q': address,
+    'q': query,
     'country': 'ng',
-    'limit': '1',
+    'limit': '5',
+    'proximity': '${near.longitude},${near.latitude}',
     'access_token': mapboxToken,
   }));
-  final features = json['features'] as List<dynamic>;
-  if (features.isEmpty) return null;
-  final c = features.first['geometry']['coordinates'] as List<dynamic>;
-  return LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble());
+  return [
+    for (final f in json['features'] as List<dynamic>)
+      Place(
+        (f['properties']['full_address'] ?? f['properties']['name'] ?? query) as String,
+        LatLng((f['geometry']['coordinates'][1] as num).toDouble(),
+            (f['geometry']['coordinates'][0] as num).toDouble()),
+      ),
+  ];
 }
 
-/// The driving route between two written addresses, or null if not found.
-Future<RouteInfo?> findRoute(String pickup, String dropoff) async {
-  final from = await _locate(pickup);
-  final to = await _locate(dropoff);
-  if (from == null || to == null) return null;
+Future<RouteInfo?> findRoute(LatLng from, LatLng to) async {
   final path = '/directions/v5/mapbox/driving/'
       '${from.longitude},${from.latitude};${to.longitude},${to.latitude}';
   final json = await _get(Uri.https('api.mapbox.com', path, {
@@ -54,53 +67,331 @@ Future<RouteInfo?> findRoute(String pickup, String dropoff) async {
     for (final c in route['geometry']['coordinates'] as List<dynamic>)
       LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()),
   ];
-  return RouteInfo(from, to, points, (route['distance'] as num) / 1000,
-      ((route['duration'] as num) / 60).round());
+  return RouteInfo(
+      points, (route['distance'] as num) / 1000, ((route['duration'] as num) / 60).round());
 }
 
-class RouteMap extends StatelessWidget {
-  const RouteMap(this.route, {super.key});
+/// Asks for permission when needed. Null if location is off or refused.
+Future<bool> allowLocation() async {
+  if (!await Geolocator.isLocationServiceEnabled()) return false;
+  var permission = await Geolocator.checkPermission();
+  if (permission == LocationPermission.denied) {
+    permission = await Geolocator.requestPermission();
+  }
+  return permission == LocationPermission.whileInUse ||
+      permission == LocationPermission.always;
+}
 
-  final RouteInfo route;
+/// A rider on the map. The KIVO Rider app will supply these.
+class MapRider {
+  MapRider(this.point);
 
-  Marker _pin(LatLng point, IconData icon, Color color) => Marker(
+  final LatLng point;
+}
+
+/// A full-screen, Bolt-style map: your live position, route, pins and riders.
+class LiveMap extends StatefulWidget {
+  const LiveMap({
+    super.key,
+    this.pickup,
+    this.dropoff,
+    this.route,
+    this.riders = const [],
+    this.controller,
+    this.onMoved,
+    this.centre,
+    this.bottomPadding = 0,
+  });
+
+  final LatLng? pickup;
+  final LatLng? dropoff;
+  final RouteInfo? route;
+  final List<MapRider> riders;
+  final MapController? controller;
+  final ValueChanged<LatLng>? onMoved;
+  final LatLng? centre;
+
+  /// Height covered by a bottom panel, so buttons and routes stay visible.
+  final double bottomPadding;
+
+  @override
+  State<LiveMap> createState() => _LiveMapState();
+}
+
+class _LiveMapState extends State<LiveMap> with TickerProviderStateMixin {
+  late final MapController _map = widget.controller ?? MapController();
+  late final AnimationController _draw =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+  late final AnimationController _fly =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+  StreamSubscription<Position>? _positions;
+  LatLng? _me;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _draw.forward();
+    _follow();
+  }
+
+  Future<void> _follow() async {
+    try {
+      if (!await allowLocation() || !mounted) return;
+      _positions = Geolocator.getPositionStream(
+        locationSettings:
+            const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 5),
+      ).listen(
+        (p) {
+          if (mounted) setState(() => _me = LatLng(p.latitude, p.longitude));
+        },
+        onError: (Object _) {},
+      );
+    } catch (_) {
+      // The map still works without the blue dot.
+    }
+  }
+
+  @override
+  void didUpdateWidget(LiveMap old) {
+    super.didUpdateWidget(old);
+    if (old.route != widget.route && widget.route != null) {
+      _draw.forward(from: 0);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _ready) _fit();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _positions?.cancel();
+    _draw.dispose();
+    _fly.dispose();
+    super.dispose();
+  }
+
+  List<LatLng> get _important => [
+        if (widget.pickup != null) widget.pickup!,
+        if (widget.dropoff != null) widget.dropoff!,
+        ...?widget.route?.points,
+      ];
+
+  CameraFit? get _cameraFit => _important.length < 2
+      ? null
+      : CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints(_important),
+          padding: EdgeInsets.fromLTRB(60, 130, 60, widget.bottomPadding + 60),
+          maxZoom: 16.5,
+        );
+
+  void _fit() {
+    final fit = _cameraFit;
+    if (fit != null) _map.fitCamera(fit);
+  }
+
+  /// Glides the camera to a point.
+  void _glide(LatLng to, double zoom) {
+    final from = _map.camera.center;
+    final fromZoom = _map.camera.zoom;
+    final curve = CurvedAnimation(parent: _fly, curve: Curves.easeInOutCubic);
+    void step() {
+      final t = curve.value;
+      _map.move(
+        LatLng(from.latitude + (to.latitude - from.latitude) * t,
+            from.longitude + (to.longitude - from.longitude) * t),
+        fromZoom + (zoom - fromZoom) * t,
+      );
+    }
+
+    _fly
+      ..reset()
+      ..addListener(step);
+    _fly.forward().whenComplete(() => _fly.removeListener(step));
+  }
+
+  Future<void> _locateMe() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (_me == null) {
+      await _positions?.cancel();
+      _positions = null;
+      await _follow();
+    }
+    if (!mounted) return;
+    if (_me != null) {
+      _glide(_me!, 16.5);
+    } else {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Turn on location and allow KIVO to use it')));
+    }
+  }
+
+  Marker _pin(LatLng point, String label, Color color) => Marker(
         point: point,
-        width: 42,
-        height: 42,
-        child: CircleAvatar(backgroundColor: color, child: Icon(icon, color: Colors.white)),
+        width: 150,
+        height: 78,
+        alignment: Alignment.topCenter,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
+              child: Text(label,
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+            Container(width: 2, height: 16, color: color),
+            Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: color, width: 5)),
+            ),
+          ],
+        ),
+      );
+
+  Widget _button(IconData icon, String tip, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Pressable(
+          onTap: onTap,
+          child: Tooltip(
+            message: tip,
+            child: CircleAvatar(
+              radius: 23,
+              backgroundColor: KivoColors.card,
+              child: Icon(icon, color: KivoColors.text),
+            ),
+          ),
+        ),
       );
 
   @override
-  Widget build(BuildContext context) => Stack(
-        children: [
-          FlutterMap(
-            options: MapOptions(
-              initialCameraFit: CameraFit.bounds(
-                bounds: LatLngBounds.fromPoints([route.from, route.to, ...route.points]),
-                padding: const EdgeInsets.fromLTRB(50, 90, 50, 60),
-                maxZoom: 16,
-              ),
+  Widget build(BuildContext context) {
+    final style = KivoColors.dark ? 'dark-v11' : 'streets-v12';
+    final route = widget.route;
+    return Stack(
+      children: [
+        FlutterMap(
+          mapController: _map,
+          options: MapOptions(
+            initialCenter: widget.centre ?? widget.pickup ?? beninCity,
+            initialZoom: 15,
+            initialCameraFit: _cameraFit,
+            minZoom: 4,
+            maxZoom: 19,
+            onMapReady: () => _ready = true,
+            onPositionChanged: (camera, byHand) => widget.onMoved?.call(camera.center),
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://api.mapbox.com/styles/v1/mapbox/$style/tiles/256/'
+                  '{z}/{x}/{y}@2x?access_token=$mapboxToken',
+              userAgentPackageName: 'com.kivo.kivo_business',
             ),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://api.mapbox.com/styles/v1/mapbox/light-v11/tiles/256/'
-                    '{z}/{x}/{y}@2x?access_token=$mapboxToken',
-                userAgentPackageName: 'com.kivo.kivo_business',
+            if (route != null)
+              AnimatedBuilder(
+                animation: _draw,
+                builder: (context, _) {
+                  final shown = (route.points.length * _draw.value)
+                      .ceil()
+                      .clamp(0, route.points.length);
+                  return PolylineLayer(polylines: [
+                    if (shown > 1)
+                      Polyline(
+                        points: route.points.sublist(0, shown),
+                        strokeWidth: 6,
+                        color: KivoColors.purple,
+                        borderStrokeWidth: 2,
+                        borderColor: Colors.white,
+                      ),
+                  ]);
+                },
               ),
-              PolylineLayer(polylines: [
-                Polyline(points: route.points, strokeWidth: 5, color: KivoColors.purple),
-              ]),
-              MarkerLayer(markers: [
-                _pin(route.from, Icons.storefront_rounded, KivoColors.navy),
-                _pin(route.to, Icons.home_rounded, KivoColors.purple),
-              ]),
+            MarkerLayer(markers: [
+              if (_me != null)
+                Marker(point: _me!, width: 60, height: 60, child: const _MyDot()),
+              for (final r in widget.riders)
+                Marker(
+                  point: r.point,
+                  width: 46,
+                  height: 46,
+                  child: Image.asset('assets/images/scooter.png'),
+                ),
+              if (widget.pickup != null) _pin(widget.pickup!, 'Pickup', KivoColors.navy),
+              if (widget.dropoff != null)
+                _pin(
+                    widget.dropoff!,
+                    route == null ? 'Drop-off' : 'Drop-off · ${route.minutes} min',
+                    KivoColors.purple),
+            ]),
+          ],
+        ),
+        Positioned(
+          right: 14,
+          bottom: widget.bottomPadding + 16,
+          child: Column(
+            children: [
+              _button(Icons.explore_outlined, 'Point north', () => _map.rotate(0)),
+              if (_important.length > 1)
+                _button(Icons.route_rounded, 'Show whole route', _fit),
+              _button(Icons.my_location_rounded, 'My location', _locateMe),
             ],
           ),
-          const Positioned(
-            right: 8,
-            bottom: 8,
-            child: Text('© Mapbox © OpenStreetMap',
-                style: TextStyle(fontSize: 10, color: KivoColors.navy)),
+        ),
+        Positioned(
+          left: 10,
+          bottom: widget.bottomPadding + 6,
+          child: Text('© Mapbox © OpenStreetMap',
+              style: TextStyle(fontSize: 10, color: KivoColors.text)),
+        ),
+      ],
+    );
+  }
+}
+
+/// The pulsing blue "you are here" dot.
+class _MyDot extends StatefulWidget {
+  const _MyDot();
+
+  @override
+  State<_MyDot> createState() => _MyDotState();
+}
+
+class _MyDotState extends State<_MyDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        alignment: Alignment.center,
+        children: [
+          AnimatedBuilder(
+            animation: _pulse,
+            builder: (context, _) => Container(
+              width: 20 + 40 * _pulse.value,
+              height: 20 + 40 * _pulse.value,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.blue.withValues(alpha: 0.3 * (1 - _pulse.value))),
+            ),
+          ),
+          Container(
+            width: 18,
+            height: 18,
+            decoration: BoxDecoration(
+                color: Colors.blue,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 3)),
           ),
         ],
       );

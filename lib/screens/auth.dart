@@ -87,7 +87,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const Text('Create your business account',
                     style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                const Text('Free for your first 30 days.',
+                Text('Free for your first 30 days.',
                     style: TextStyle(color: KivoColors.muted)),
                 const SizedBox(height: 24),
                 TextFormField(

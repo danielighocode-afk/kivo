@@ -54,12 +54,12 @@ class ProfileScreen extends StatelessWidget {
                       height: 196,
                       child: Image.asset('assets/images/banner.jpg', fit: BoxFit.cover),
                     ),
-                    const Align(
+                    Align(
                       alignment: Alignment.bottomCenter,
                       child: Appear(
                         child: CircleAvatar(
                           radius: 56,
-                          backgroundColor: Colors.white,
+                          backgroundColor: KivoColors.card,
                           child: CircleAvatar(
                             radius: 50,
                             backgroundColor: KivoColors.lavender,
@@ -94,7 +94,7 @@ class ProfileScreen extends StatelessWidget {
                         _Badge(
                             business.verification == 'verified' ? 'Verified' : 'Not verified',
                             KivoColors.lavender,
-                            KivoColors.navy),
+                            KivoColors.text),
                       ],
                     ),
                     const SectionTitle('My Riders'),
@@ -121,6 +121,19 @@ class ProfileScreen extends StatelessWidget {
                           _Ring('Assigned', assigned, total, KivoColors.orange),
                           _Ring('Active', active, total, KivoColors.green),
                         ],
+                      ),
+                    ),
+                    const SectionTitle('Appearance'),
+                    ValueListenableBuilder<ThemeMode>(
+                      valueListenable: themeMode,
+                      builder: (context, mode, _) => SegmentedButton<ThemeMode>(
+                        segments: const [
+                          ButtonSegment(value: ThemeMode.system, label: Text('Phone')),
+                          ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+                          ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                        ],
+                        selected: {mode},
+                        onSelectionChanged: (choice) => saveThemeMode(choice.first),
                       ),
                     ),
                     const SectionTitle('Account'),
@@ -220,7 +233,7 @@ class _Ring extends StatelessWidget {
                       strokeWidth: 8,
                       strokeCap: StrokeCap.round,
                       color: color,
-                      backgroundColor: const Color(0xFFEAE8F0),
+                      backgroundColor: KivoColors.line,
                     ),
                     Center(
                       child: Text('${(value * 100).round()}%',

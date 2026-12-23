@@ -36,7 +36,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
         children: [
           const Icon(Icons.verified_user_rounded, size: 72, color: KivoColors.purple),
           const SizedBox(height: 16),
-          const Text('Your address is used as the pickup point for new deliveries.',
+          Text('Your address is used as the pickup point for new deliveries.',
               textAlign: TextAlign.center, style: TextStyle(color: KivoColors.muted)),
           const SizedBox(height: 24),
           Form(

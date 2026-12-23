@@ -19,10 +19,9 @@ void openDelivery(BuildContext context, Delivery d) =>
 
 /// Created, picked up, delivered: the three steps the database records.
 class DeliveryProgress extends StatelessWidget {
-  const DeliveryProgress(this.status, {super.key, this.dark = false});
+  const DeliveryProgress(this.status, {super.key});
 
   final DeliveryStatus status;
-  final bool dark;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +30,7 @@ class DeliveryProgress extends StatelessWidget {
       DeliveryStatus.inTransit || DeliveryStatus.delayed => 1,
       DeliveryStatus.delivered => 2,
     };
-    final off = dark ? Colors.white24 : const Color(0xFFD9D4EC);
+    final off = KivoColors.line;
     final labels = ['Created', 'Picked up', 'Delivered'];
     return Column(
       children: [
@@ -67,7 +66,7 @@ class DeliveryProgress extends StatelessWidget {
             for (final label in labels)
               Text(label,
                   style: TextStyle(
-                      fontSize: 11, color: dark ? Colors.white70 : KivoColors.muted)),
+                      fontSize: 11, color: KivoColors.muted)),
           ],
         ),
       ],
@@ -106,7 +105,7 @@ class DeliveryTile extends StatelessWidget {
                       Text('${delivery.recipient} · ${delivery.address}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: KivoColors.muted)),
+                          style: TextStyle(fontSize: 12, color: KivoColors.muted)),
                     ],
                   ),
                 ),

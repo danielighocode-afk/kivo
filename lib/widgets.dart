@@ -52,13 +52,13 @@ class KivoCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.color = Colors.white,
+    this.color,
     this.onTap,
   });
 
   final Widget child;
   final EdgeInsets padding;
-  final Color color;
+  final Color? color;
   final VoidCallback? onTap;
 
   @override
@@ -67,7 +67,7 @@ class KivoCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: radius, boxShadow: softShadow),
       child: Material(
-        color: color,
+        color: color ?? KivoColors.card,
         borderRadius: radius,
         child: InkWell(
           onTap: onTap,

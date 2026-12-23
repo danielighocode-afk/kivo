@@ -26,6 +26,9 @@ jobs:
           cp -r android_icons/. android/app/src/main/res/
           manifest=android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$manifest"
+          for p in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION; do
+            sed -i "s|<application|<uses-permission android:name=\"android.permission.$p\"/>\n    <application|" "$manifest"
+          done
           sed -i 's|android:label="[^"]*"|android:label="KIVO Business"|' "$manifest"
 
       - name: Build the APK

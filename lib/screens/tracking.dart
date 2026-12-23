@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
 import '../maps.dart';
-import '../motion.dart';
 import '../shared.dart';
 import '../theme.dart';
 import 'business.dart';
 import 'create_delivery.dart';
 import 'deliveries.dart';
+import 'picker.dart';
 
-/// Map on top, dark delivery panel below.
+/// Full-screen map with a panel you can swipe up and down.
 class TrackingScreen extends StatefulWidget {
   const TrackingScreen({super.key, required this.deliveryId});
 
@@ -20,143 +20,145 @@ class TrackingScreen extends StatefulWidget {
 }
 
 class _TrackingScreenState extends State<TrackingScreen> {
-  Future<RouteInfo?>? _route;
+  static const _openSize = 0.46;
+  RouteInfo? _route;
 
   @override
   void initState() {
     super.initState();
-    final d = store.deliveryById(widget.deliveryId);
-    if (d != null) _route = findRoute(d.pickup, d.address);
+    _loadRoute();
   }
 
-  Widget _mapArea(AsyncSnapshot<RouteInfo?> snapshot) {
-    if (snapshot.connectionState == ConnectionState.waiting) {
-      return const Center(child: CircularProgressIndicator());
+  Future<void> _loadRoute() async {
+    final d = store.deliveryById(widget.deliveryId);
+    final from = d?.pickupPoint, to = d?.dropoffPoint;
+    if (from == null || to == null) return;
+    try {
+      final route = await findRoute(from, to);
+      if (mounted) setState(() => _route = route);
+    } catch (_) {
+      if (mounted) toast(context, 'The route could not load. Check your internet.');
     }
-    final route = snapshot.data;
-    if (route != null) return RouteMap(route);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Text(
-          snapshot.hasError
-              ? 'The map could not load. Check your internet connection.'
-              : 'We could not find one of these addresses on the map.\n'
-                  'Add the street, area and city.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: KivoColors.muted),
-        ),
-      ),
-    );
+  }
+
+  Future<void> _setPoints(Delivery d) async {
+    final from = await pickLocation(context,
+        title: 'Where is the pickup?',
+        start: d.pickupPoint ?? store.business?.point,
+        query: d.pickup);
+    if (from == null || !mounted) return;
+    final to = await pickLocation(context,
+        title: 'Where is the drop-off?',
+        start: d.dropoffPoint ?? from,
+        query: d.address);
+    if (to == null || !mounted) return;
+    try {
+      await store.setPoints(d, from, to);
+      await _loadRoute();
+    } catch (e) {
+      if (mounted) toast(context, errorText(e));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final height = MediaQuery.sizeOf(context).height;
     return Scaffold(
-      body: FutureBuilder<RouteInfo?>(
-        future: _route,
-        builder: (context, snapshot) => Column(
-          children: [
-            Expanded(
-              flex: 4,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                      child: ColoredBox(color: KivoColors.lavender, child: _mapArea(snapshot))),
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          const _RoundBack(),
-                          const Spacer(),
-                          if (snapshot.data != null)
-                            Appear(
-                              child: Chip(
-                                backgroundColor: Colors.white,
-                                label: Text(
-                                    '${snapshot.data!.km.toStringAsFixed(1)} km · '
-                                    '~${snapshot.data!.minutes} min drive'),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final d = store.deliveryById(widget.deliveryId);
+          if (d == null) return const Center(child: Text('Delivery not found'));
+          return Stack(
+            children: [
+              LiveMap(
+                pickup: d.pickupPoint,
+                dropoff: d.dropoffPoint,
+                route: _route,
+                centre: d.pickupPoint ?? store.business?.point,
+                bottomPadding: height * _openSize,
               ),
-            ),
-            Expanded(
-              flex: 5,
-              child: ListenableBuilder(
-                listenable: store,
-                builder: (context, _) => _panel(context),
+              const SafeArea(
+                child: Padding(padding: EdgeInsets.all(12), child: RoundBackButton()),
               ),
-            ),
-          ],
-        ),
+              DraggableScrollableSheet(
+                initialChildSize: _openSize,
+                minChildSize: 0.18,
+                maxChildSize: 0.9,
+                snap: true,
+                snapSizes: const [_openSize],
+                builder: (context, scroll) => _panel(context, d, scroll),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _panel(BuildContext context) {
-    final d = store.deliveryById(widget.deliveryId);
-    if (d == null) return const SizedBox.shrink();
+  Widget _panel(BuildContext context, Delivery d, ScrollController scroll) {
     final rider = store.riderById(d.riderId);
+    final route = _route;
     return Container(
-      decoration: const BoxDecoration(
-        color: KivoColors.navy,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      decoration: BoxDecoration(
+        color: KivoColors.card,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 20)],
       ),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
+        controller: scroll,
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(d.code,
-                    style: const TextStyle(
-                        color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
-              ),
-              Chip(
-                backgroundColor: d.status.color,
-                side: BorderSide.none,
-                label: Text(d.status.label, style: const TextStyle(color: Colors.white)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          DeliveryProgress(d.status, dark: true),
-          const SizedBox(height: 18),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _fact('From', d.pickup),
-              const SizedBox(width: 16),
-              _fact('To', d.address),
-            ],
+          Center(
+            child: Container(
+              width: 42,
+              height: 5,
+              decoration: BoxDecoration(
+                  color: KivoColors.line, borderRadius: BorderRadius.circular(3)),
+            ),
           ),
           const SizedBox(height: 14),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _fact('Customer', '${d.recipient}\n${d.phone}'),
-              const SizedBox(width: 16),
-              _fact('Created', '${shortDate(d.createdAt)}\n${d.preference}'),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(d.code,
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                    Text(
+                        route == null
+                            ? d.status.label
+                            : '${d.status.label} · ${route.km.toStringAsFixed(1)} km · '
+                                '~${route.minutes} min drive',
+                        style: TextStyle(color: d.status.color, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+              Image.asset('assets/images/box.png', height: 56),
             ],
           ),
-          const SizedBox(height: 18),
+          if (d.pickupPoint == null || d.dropoffPoint == null) ...[
+            const SizedBox(height: 12),
+            KivoTile(
+              icon: Icons.add_location_alt_rounded,
+              title: 'Set the locations on the map',
+              subtitle: 'Needed to show the route',
+              onTap: () => _setPoints(d),
+            ),
+          ],
+          const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-                color: Colors.white10, borderRadius: BorderRadius.circular(22)),
+                color: KivoColors.lavender, borderRadius: BorderRadius.circular(20)),
             child: Row(
               children: [
                 Avatar(rider?.name ?? '?'),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(rider?.name ?? 'No rider yet',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
                 if (rider != null) ...[
                   IconButton.filled(
@@ -164,11 +166,8 @@ class _TrackingScreenState extends State<TrackingScreen> {
                     onPressed: () => callNumber(context, rider.phone),
                     icon: const Icon(Icons.call_rounded),
                   ),
-                  const SizedBox(width: 6),
-                  IconButton.filled(
+                  IconButton.filledTonal(
                     tooltip: 'Text rider',
-                    style: IconButton.styleFrom(
-                        backgroundColor: Colors.white, foregroundColor: KivoColors.navy),
                     onPressed: () => launchUrl(
                         Uri(scheme: 'sms', path: rider.phone.replaceAll(' ', ''))),
                     icon: const Icon(Icons.chat_bubble_rounded),
@@ -177,7 +176,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           if (d.status == DeliveryStatus.pending && rider == null)
             FilledButton(
                 onPressed: () => chooseRider(context, d), child: const Text('Assign a Rider')),
@@ -187,21 +186,34 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 label: 'Mark as Picked Up',
                 onPressed: () => store.setStatus(d, DeliveryStatus.inTransit)),
             TextButton(
-              onPressed: () => chooseRider(context, d),
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              child: const Text('Change rider'),
-            ),
+                onPressed: () => chooseRider(context, d), child: const Text('Change rider')),
           ],
           if (d.status == DeliveryStatus.inTransit || d.status == DeliveryStatus.delayed)
             BusyButton(
                 key: const ValueKey('delivered'),
                 label: 'Mark as Delivered',
                 onPressed: () => store.setStatus(d, DeliveryStatus.delivered)),
-          TextButton(
-            onPressed: () => push<void>(context, DisputeScreen(deliveryId: d.id)),
-            style: TextButton.styleFrom(foregroundColor: Colors.white70),
-            child: const Text('Report a problem'),
+          const SizedBox(height: 18),
+          DeliveryProgress(d.status),
+          const SizedBox(height: 18),
+          KivoTile(icon: Icons.storefront_rounded, title: 'From', subtitle: d.pickup),
+          KivoTile(icon: Icons.home_rounded, title: 'To', subtitle: d.address),
+          KivoTile(
+            icon: Icons.person_rounded,
+            title: '${d.recipient} · ${d.phone}',
+            subtitle: '${shortDate(d.createdAt)} · ${d.preference}',
+            trailing: IconButton(
+              tooltip: 'Call customer',
+              icon: const Icon(Icons.call_outlined),
+              onPressed: () => callNumber(context, d.phone),
+            ),
           ),
+          if (d.pickupPoint != null && d.dropoffPoint != null)
+            TextButton(
+                onPressed: () => _setPoints(d), child: const Text('Change map locations')),
+          TextButton(
+              onPressed: () => push<void>(context, DisputeScreen(deliveryId: d.id)),
+              child: const Text('Report a problem')),
           if (d.status == DeliveryStatus.pending)
             TextButton(
               onPressed: () async {
@@ -211,35 +223,11 @@ class _TrackingScreenState extends State<TrackingScreen> {
                   if (context.mounted) toast(context, errorText(e));
                 }
               },
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFFFF8A8A)),
+              style: TextButton.styleFrom(foregroundColor: KivoColors.red),
               child: const Text('Cancel delivery'),
             ),
         ],
       ),
     );
   }
-
-  Widget _fact(String label, String value) => Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-            const SizedBox(height: 2),
-            Text(value, style: const TextStyle(color: Colors.white, fontSize: 13)),
-          ],
-        ),
-      );
-}
-
-class _RoundBack extends StatelessWidget {
-  const _RoundBack();
-
-  @override
-  Widget build(BuildContext context) => IconButton.filled(
-        tooltip: 'Back',
-        style: IconButton.styleFrom(
-            backgroundColor: Colors.white, foregroundColor: KivoColors.navy),
-        onPressed: () => Navigator.pop(context),
-        icon: const Icon(Icons.arrow_back_rounded),
-      );
 }

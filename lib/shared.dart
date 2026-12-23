@@ -95,7 +95,7 @@ class EmptyState extends StatelessWidget {
               Image.asset('assets/images/empty.png', height: 170),
               const SizedBox(height: 10),
               Text(message,
-                  textAlign: TextAlign.center, style: const TextStyle(color: KivoColors.muted)),
+                  textAlign: TextAlign.center, style: TextStyle(color: KivoColors.muted)),
             ],
           ),
         ),
@@ -188,10 +188,24 @@ class StatBox extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(label,
-                    style: const TextStyle(fontSize: 11, color: KivoColors.muted)),
+                    style: TextStyle(fontSize: 11, color: KivoColors.muted)),
               ),
             ],
           ),
         ),
+      );
+}
+
+/// Round back button that floats over maps.
+class RoundBackButton extends StatelessWidget {
+  const RoundBackButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton.filled(
+        tooltip: 'Back',
+        style: IconButton.styleFrom(
+            backgroundColor: KivoColors.card, foregroundColor: KivoColors.text),
+        onPressed: () => Navigator.pop(context),
+        icon: const Icon(Icons.arrow_back_rounded),
       );
 }

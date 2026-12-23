@@ -1,19 +1,59 @@
 import 'package:flutter/material.dart';
 import '../data.dart';
+import '../maps.dart';
 import '../shared.dart';
+import '../theme.dart';
 import 'deliveries.dart';
 
-/// Independent riders need the KIVO Rider app, so there are none to show yet.
+/// Bolt-style map of nearby riders. Riders appear once KIVO Rider sends locations.
 class FindRiderScreen extends StatelessWidget {
   const FindRiderScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const KivoPage(
-        title: 'Find a Rider',
-        children: [
-          EmptyState('No independent riders yet.\n'
-              'They will appear here once riders can register on KIVO Rider.'),
-        ],
+  Widget build(BuildContext context) => Scaffold(
+        body: Stack(
+          children: [
+            LiveMap(centre: store.business?.point, bottomPadding: 190),
+            const SafeArea(
+              child: Padding(padding: EdgeInsets.all(12), child: RoundBackButton()),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: KivoColors.card,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Row(
+                    children: [
+                      Image.asset('assets/images/rider.png', height: 110),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('No riders online yet',
+                                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                            Text(
+                                'Nearby riders will show on this map once the KIVO Rider '
+                                'app is ready.',
+                                style: TextStyle(color: KivoColors.muted)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       );
 }
 

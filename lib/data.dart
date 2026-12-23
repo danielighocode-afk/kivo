@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'theme.dart';
 
@@ -9,7 +10,7 @@ enum DeliveryStatus {
   inTransit('in_transit', 'In Transit', KivoColors.purple),
   delayed('delayed', 'Delayed', KivoColors.red),
   delivered('delivered', 'Delivered', KivoColors.green),
-  cancelled('cancelled', 'Cancelled', KivoColors.muted);
+  cancelled('cancelled', 'Cancelled', KivoColors.grey);
 
   const DeliveryStatus(this.value, this.label, this.color);
   final String value;
@@ -19,12 +20,17 @@ enum DeliveryStatus {
   bool get isActive => this == pending || this == inTransit || this == delayed;
 }
 
+LatLng? _point(Object? lat, Object? lng) => lat == null || lng == null
+    ? null
+    : LatLng((lat as num).toDouble(), (lng as num).toDouble());
+
 class Business {
   Business.fromRow(Map<String, dynamic> r)
       : name = r['name'] as String,
         phone = r['phone'] as String?,
         address = r['address'] as String?,
         cacNumber = r['cac_number'] as String?,
+        point = _point(r['lat'], r['lng']),
         verification = r['verification_status'] as String,
         trialEndsAt = DateTime.parse(r['trial_ends_at'] as String).toLocal();
 
@@ -32,6 +38,7 @@ class Business {
   final String? phone;
   final String? address;
   final String? cacNumber;
+  final LatLng? point;
   final String verification;
   final DateTime trialEndsAt;
 }
@@ -56,6 +63,8 @@ class Delivery {
         phone = r['recipient_phone'] as String,
         pickup = r['pickup_address'] as String,
         address = r['dropoff_address'] as String,
+        pickupPoint = _point(r['pickup_lat'], r['pickup_lng']),
+        dropoffPoint = _point(r['dropoff_lat'], r['dropoff_lng']),
         preference = r['preference'] as String,
         status = DeliveryStatus.values.firstWhere((s) => s.value == r['status']),
         fee = r['fee'] as int,
@@ -69,6 +78,8 @@ class Delivery {
   final String phone;
   final String pickup;
   final String address;
+  final LatLng? pickupPoint;
+  final LatLng? dropoffPoint;
   final String preference;
   final DeliveryStatus status;
   final int fee;
@@ -134,13 +145,18 @@ class KivoStore extends ChangeNotifier {
   int count(DeliveryStatus s) => deliveries.where((d) => d.status == s).length;
 
   Future<Delivery> create({required String recipient, required String phone,
-      required String pickup, required String address, required String preference}) async {
+      required String pickup, required String address, required String preference,
+      required LatLng from, required LatLng to}) async {
     final row = await db.from('deliveries').insert({
       'recipient_name': recipient,
       'recipient_phone': phone,
       'pickup_address': pickup,
       'dropoff_address': address,
       'preference': preference,
+      'pickup_lat': from.latitude,
+      'pickup_lng': from.longitude,
+      'dropoff_lat': to.latitude,
+      'dropoff_lng': to.longitude,
     }).select().single();
     final delivery = Delivery.fromRow(row);
     deliveries = [delivery, ...deliveries];
@@ -153,6 +169,19 @@ class KivoStore extends ChangeNotifier {
     final updated = Delivery.fromRow(row);
     deliveries = [for (final x in deliveries) x.id == d.id ? updated : x];
     notifyListeners();
+  }
+
+  Future<void> setPoints(Delivery d, LatLng from, LatLng to) => _update(d, {
+        'pickup_lat': from.latitude,
+        'pickup_lng': from.longitude,
+        'dropoff_lat': to.latitude,
+        'dropoff_lng': to.longitude,
+      });
+
+  Future<void> saveBusinessPoint(LatLng p) async {
+    await db.from('businesses').update({'lat': p.latitude, 'lng': p.longitude}).eq(
+        'id', db.auth.currentUser!.id);
+    await load();
   }
 
   Future<void> assign(Delivery d, Rider r) => _update(d, {'rider_id': r.id});
