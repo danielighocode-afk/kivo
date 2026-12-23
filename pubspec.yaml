@@ -1,0 +1,16 @@
+name: kivo_business
+description: KIVO Business - delivery management for businesses.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.18.3
+  url_launcher: ^6.3.0
+
+flutter:
+  uses-material-design: true
