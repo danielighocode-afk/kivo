@@ -21,7 +21,10 @@ void startDelivery(BuildContext context) {
 }
 
 class CreateDeliveryScreen extends StatefulWidget {
-  const CreateDeliveryScreen({super.key});
+  const CreateDeliveryScreen({super.key, this.forRider = false});
+
+  /// True when a rider is already chosen: saves and hands the delivery back.
+  final bool forRider;
 
   @override
   State<CreateDeliveryScreen> createState() => _CreateDeliveryScreenState();
@@ -81,10 +84,14 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
       pickup: store.business!.address!,
       address: _address.text.trim(),
       preference: _preference,
-      openToAll: _open,
+      openToAll: !widget.forRider && _open,
       fee: int.parse(_fee.text),
     );
     if (!mounted) return;
+    if (widget.forRider) {
+      Navigator.of(context).pop(delivery);
+      return;
+    }
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
       builder: (_) => TrackingScreen(deliveryId: delivery.id),
     ));
@@ -161,7 +168,7 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        KivoCard(
+        if (!widget.forRider) KivoCard(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: SwitchListTile(
             title: const Text('Open to independent riders',
@@ -172,7 +179,8 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
           ),
         ),
         const SizedBox(height: 24),
-        BusyButton(label: 'Create Delivery', onPressed: _create),
+        BusyButton(
+            label: widget.forRider ? 'Send Request' : 'Create Delivery', onPressed: _create),
       ],
     );
   }

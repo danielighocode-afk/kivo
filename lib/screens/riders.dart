@@ -1,103 +1,11 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data.dart';
-import '../maps.dart';
 import '../shared.dart';
 import '../theme.dart';
 import 'deliveries.dart';
 
-/// Bolt-style map of riders who are online, refreshed every 10 seconds.
-class FindRiderScreen extends StatefulWidget {
-  const FindRiderScreen({super.key});
-
-  @override
-  State<FindRiderScreen> createState() => _FindRiderScreenState();
-}
-
-class _FindRiderScreenState extends State<FindRiderScreen> {
-  List<RiderSpot> _spots = [];
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    try {
-      final spots = await store.nearbyRiders();
-      if (mounted) setState(() => _spots = spots);
-    } catch (_) {
-      // Keep the last known positions; the next tick tries again.
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        body: Stack(
-          children: [
-            LiveMap(
-              centre: store.business?.point,
-              bottomPadding: 190,
-              riders: [for (final s in _spots) MapRider(s.point)],
-            ),
-            const SafeArea(
-              child: Padding(padding: EdgeInsets.all(12), child: RoundBackButton()),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: KivoColors.card,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Row(
-                    children: [
-                      Image.asset('assets/images/rider.png', height: 110),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                                _spots.isEmpty
-                                    ? 'No riders online yet'
-                                    : '${_spots.length} '
-                                        '${_spots.length == 1 ? 'rider' : 'riders'} online',
-                                style: const TextStyle(
-                                    fontSize: 18, fontWeight: FontWeight.w800)),
-                            Text(
-                                _spots.isEmpty
-                                    ? 'Your riders and verified riders nearby show here.'
-                                    : 'To reach independent riders, open a delivery to them.',
-                                style: TextStyle(color: KivoColors.muted)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-}
+export 'riders_find.dart';
 
 class MyRidersScreen extends StatelessWidget {
   const MyRidersScreen({super.key});

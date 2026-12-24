@@ -98,6 +98,7 @@ class LiveMap extends StatefulWidget {
     this.route,
     this.riderRoute,
     this.riders = const [],
+    this.onRiderTap,
     this.controller,
     this.onMoved,
     this.centre,
@@ -111,6 +112,9 @@ class LiveMap extends StatefulWidget {
   /// From the rider to their next stop.
   final RouteInfo? riderRoute;
   final List<MapRider> riders;
+
+  /// Makes riders tappable; gets the rider's position in [riders].
+  final ValueChanged<int>? onRiderTap;
   final MapController? controller;
   final ValueChanged<LatLng>? onMoved;
   final LatLng? centre;
@@ -331,14 +335,17 @@ class _LiveMapState extends State<LiveMap> with TickerProviderStateMixin {
             MarkerLayer(markers: [
               if (_me != null)
                 Marker(point: _me!, width: 60, height: 60, child: const _MyDot()),
-              if (widget.riders.length > 1)
-                for (final r in widget.riders)
+              if (widget.riders.length > 1 || widget.onRiderTap != null)
+                for (final (i, r) in widget.riders.indexed)
                   Marker(
-                  point: r.point,
-                  width: 46,
-                  height: 46,
-                  child: Image.asset('assets/images/scooter.png'),
-                ),
+                    point: r.point,
+                    width: 52,
+                    height: 52,
+                    child: GestureDetector(
+                      onTap: () => widget.onRiderTap?.call(i),
+                      child: Image.asset('assets/images/scooter.png'),
+                    ),
+                  ),
               if (widget.pickup != null) _pin(widget.pickup!, 'Pickup', KivoColors.navy),
               if (widget.dropoff != null)
                 _pin(
@@ -347,7 +354,7 @@ class _LiveMapState extends State<LiveMap> with TickerProviderStateMixin {
                     KivoColors.purple),
             ]),
             // A single rider glides between positions instead of jumping.
-            if (widget.riders.length == 1)
+            if (widget.riders.length == 1 && widget.onRiderTap == null)
               TweenAnimationBuilder<LatLng>(
                 tween: _LatLngTween(end: widget.riders.first.point),
                 duration: const Duration(seconds: 8),

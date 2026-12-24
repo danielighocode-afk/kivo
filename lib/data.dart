@@ -137,6 +137,37 @@ class RiderSpot {
   final DateTime? updatedAt;
 }
 
+/// What a business may know about a KIVO Rider before they accept.
+class RiderCard {
+  RiderCard.fromRow(Map<String, dynamic> r)
+      : userId = r['user_id'] as String,
+        name = r['name'] as String,
+        avatarPath = r['avatar_path'] as String?,
+        vehicleType = r['vehicle_type'] as String?,
+        plate = r['vehicle_plate'] as String?,
+        verified = r['verified'] as bool,
+        own = r['own'] as bool,
+        completed = r['completed'] as int,
+        point = _point(r['lat'], r['lng']);
+
+  final String userId;
+  final String name;
+  final String? avatarPath;
+  final String? vehicleType;
+  final String? plate;
+  final bool verified;
+  final bool own;
+  final int completed;
+
+  /// Only set for riders on the map.
+  final LatLng? point;
+
+  String get vehicle {
+    final parts = [vehicleType, plate].whereType<String>().where((s) => s.trim().isNotEmpty);
+    return parts.isEmpty ? 'Vehicle not added' : parts.join(' · ');
+  }
+}
+
 class Dispute {
   Dispute.fromRow(Map<String, dynamic> r)
       : deliveryId = r['delivery_id'] as String?,
@@ -146,8 +177,11 @@ class Dispute {
   final String description;
 }
 
-String naira(int amount) =>
-    '₦${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',')}';
+/// ₦15,000.00: commas at every thousand, with kobo.
+String naira(num amount) {
+  final parts = amount.toStringAsFixed(2).split('.');
+  return '₦${parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',')}.${parts[1]}';
+}
 
 String shortDate(DateTime d) => '${d.day}/${d.month}/${d.year}';
 
@@ -249,12 +283,34 @@ class KivoStore extends ChangeNotifier {
         DateTime.parse(r['updated_at'] as String).toLocal());
   }
 
-  Future<List<RiderSpot>> nearbyRiders() async {
-    final rows = await db.rpc('nearby_riders') as List;
-    return [
-      for (final r in rows.cast<Map<String, dynamic>>())
-        RiderSpot(_point(r['lat'], r['lng'])!, r['name'] as String?, null),
-    ];
+  Future<List<RiderCard>> independentRiders() async {
+    final rows = await db.rpc('independent_riders') as List;
+    return rows.cast<Map<String, dynamic>>().map(RiderCard.fromRow).toList();
+  }
+
+  /// Picture and vehicle of a rider on one of your deliveries.
+  Future<RiderCard?> riderCard(String riderId) async {
+    final rows = await db.rpc('rider_card', params: {'p_rider': riderId}) as List;
+    return rows.isEmpty ? null : RiderCard.fromRow(rows.first as Map<String, dynamic>);
+  }
+
+  final Map<String, Future<String?>> _riderPhotos = {};
+
+  /// A link to a rider's uploaded photo, asked for once.
+  Future<String?> riderPhoto(String path) => _riderPhotos[path] ??= db.storage
+      .from('rider-files')
+      .createSignedUrl(path, 60 * 60 * 24)
+      .then<String?>((url) => url)
+      .catchError((Object _) => null);
+
+  Future<void> requestRider(String deliveryId, String userId) async {
+    await db.rpc('request_rider', params: {'p_delivery': deliveryId, 'p_user': userId});
+    await refresh(deliveryId);
+  }
+
+  Future<void> cancelRiderRequest(String deliveryId) async {
+    await db.rpc('cancel_rider_request', params: {'p_delivery': deliveryId});
+    await refresh(deliveryId);
   }
 
   void clear() {
@@ -265,6 +321,7 @@ class KivoStore extends ChangeNotifier {
     otps = {};
     photoUrl = null;
     files = {};
+    _riderPhotos.clear();
   }
 
   Rider? riderById(String? id) {

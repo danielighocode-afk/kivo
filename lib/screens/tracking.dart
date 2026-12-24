@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
 import '../maps.dart';
+import '../rider_picture.dart';
 import '../shared.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -29,6 +30,8 @@ class _TrackingScreenState extends State<TrackingScreen> {
   RiderSpot? _spot;
   RouteInfo? _riderRoute;
   LatLng? _routedFrom, _routedTo;
+  RiderCard? _card;
+  String? _cardFor;
   Timer? _timer;
   bool _polling = false;
 
@@ -36,6 +39,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
   void initState() {
     super.initState();
     _loadRoute();
+    _loadCard();
     _poll();
     _timer = Timer.periodic(const Duration(seconds: 8), (_) => _poll());
   }
@@ -53,6 +57,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
     _polling = true;
     try {
       await store.refresh(d.id);
+      await _loadCard();
       final spot = await store.riderLocation(d.id);
       if (!mounted) return;
       setState(() => _spot = spot);
@@ -61,6 +66,20 @@ class _TrackingScreenState extends State<TrackingScreen> {
       // Keep what is on screen; the next tick tries again.
     } finally {
       _polling = false;
+    }
+  }
+
+  /// The assigned rider's picture and vehicle, fetched when the rider changes.
+  Future<void> _loadCard() async {
+    final id = store.deliveryById(widget.deliveryId)?.riderId;
+    if (id == _cardFor) return;
+    try {
+      final card = id == null ? null : await store.riderCard(id);
+      if (!mounted) return;
+      _cardFor = id;
+      setState(() => _card = card);
+    } catch (_) {
+      // The initial shows instead; tried again on the next poll.
     }
   }
 
@@ -200,6 +219,12 @@ class _TrackingScreenState extends State<TrackingScreen> {
     final route = _route;
     final otp = store.otps[d.id];
     final usesApp = rider?.usesApp ?? false;
+    final card = _cardFor == d.riderId ? _card : null;
+    // An independent's number is shared only after they accept.
+    final canCall = rider != null && (rider.employed || d.riderStage != null);
+    final heading = d.riderStage == 'accepted' && d.status.isActive && _riderRoute != null
+        ? 'Pickup in ${_riderRoute!.minutes} min'
+        : d.code;
     // With KIVO Rider the customer's code finishes the job, unless the rider is stuck.
     final manual = !usesApp || d.riderStage == 'failed' || (otp?.locked ?? false);
     final stage = switch (d.riderStage) {
@@ -238,7 +263,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(d.code,
+                    Text(heading,
                         style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                     Text(
                         route == null
@@ -268,7 +293,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 color: KivoColors.lavender, borderRadius: BorderRadius.circular(20)),
             child: Row(
               children: [
-                Avatar(rider?.name ?? '?'),
+                card == null ? Avatar(rider?.name ?? '?') : RiderPicture(card),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -276,6 +301,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
                     children: [
                       Text(rider?.name ?? 'No rider yet',
                           style: const TextStyle(fontWeight: FontWeight.w700)),
+                      if (card != null)
+                        Text(card.vehicle,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                       if (stage != null)
                         Text(stage,
                             style: TextStyle(fontSize: 12, color: KivoColors.muted)),
@@ -291,7 +319,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                     ],
                   ),
                 ),
-                if (rider != null) ...[
+                if (canCall) ...[
                   IconButton.filled(
                     tooltip: 'Call rider',
                     onPressed: () => callNumber(context, rider.phone),
@@ -377,7 +405,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
           KivoTile(icon: Icons.home_rounded, title: 'To', subtitle: d.address),
           KivoTile(
             icon: Icons.payments_rounded,
-            title: 'Delivery price: ₦${d.fee}',
+            title: 'Delivery price: ${naira(d.fee)}',
             subtitle: d.status == DeliveryStatus.pending ? 'Tap to change' : null,
             onTap: d.status == DeliveryStatus.pending ? () => _setFee(d) : null,
           ),
