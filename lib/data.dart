@@ -35,6 +35,7 @@ class Business {
         point = _point(r['lat'], r['lng']),
         verification = r['verification_status'] as String,
         avatarPath = r['avatar_path'] as String?,
+        banner = r['banner'] as String? ?? 'city_day',
         note = r['verification_note'] as String?,
         trialEndsAt = DateTime.parse(r['trial_ends_at'] as String).toLocal();
 
@@ -45,6 +46,9 @@ class Business {
   final LatLng? point;
   final String verification;
   final String? avatarPath;
+
+  /// The chosen daytime profile banner.
+  final String banner;
 
   /// Why the admin rejected the documents, if they did.
   final String? note;
@@ -202,6 +206,12 @@ class KivoStore extends ChangeNotifier {
       await db.from('businesses').update({'avatar_path': '$uid/$name'}).eq('id', uid);
       photoUrl = null;
     }
+    await load();
+  }
+
+  Future<void> setBanner(String name) async {
+    final uid = db.auth.currentUser!.id;
+    await db.from('businesses').update({'banner': name}).eq('id', uid);
     await load();
   }
 

@@ -1,5 +1,7 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'crop.dart';
 import 'data.dart';
 import 'shared.dart';
 import 'theme.dart';
@@ -10,7 +12,18 @@ Future<void> pickAndUpload(BuildContext context, String name) async {
     final picked = await ImagePicker()
         .pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 80);
     if (picked == null) return;
-    await store.upload(name, await picked.readAsBytes(), picked.mimeType ?? 'image/jpeg');
+    var bytes = await picked.readAsBytes();
+    var type = picked.mimeType ?? 'image/jpeg';
+    // The profile photo is cropped first; documents are sent whole.
+    if (name == 'photo') {
+      if (!context.mounted) return;
+      final cropped = await Navigator.push<Uint8List>(
+          context, MaterialPageRoute(builder: (_) => CropPage(bytes: bytes)));
+      if (cropped == null) return;
+      bytes = cropped;
+      type = 'image/png';
+    }
+    await store.upload(name, bytes, type);
     if (context.mounted) toast(context, 'Uploaded');
   } catch (e) {
     if (context.mounted) toast(context, errorText(e));

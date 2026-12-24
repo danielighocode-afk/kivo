@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../charts.dart';
+import '../banner.dart';
 import '../data.dart';
 import '../motion.dart';
 import '../photo.dart';
@@ -57,7 +58,21 @@ class ProfileScreen extends StatelessWidget {
                       left: 0,
                       right: 0,
                       height: 196,
-                      child: Image.asset('assets/images/banner.jpg', fit: BoxFit.cover),
+                      child: const ProfileBanner(),
+                    ),
+                    Positioned(
+                      top: 8,
+                      left: 12,
+                      child: SafeArea(
+                        child: IconButton.filled(
+                          tooltip: 'Change banner',
+                          style: IconButton.styleFrom(
+                              backgroundColor: KivoColors.card,
+                              foregroundColor: KivoColors.purple),
+                          onPressed: () => chooseBanner(context),
+                          icon: const Icon(Icons.wallpaper_rounded),
+                        ),
+                      ),
                     ),
                     Positioned(
                       top: 8,
