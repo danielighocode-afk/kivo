@@ -285,7 +285,7 @@ class KivoStore extends ChangeNotifier {
 
   Future<Delivery> create({required String recipient, required String phone,
       required String pickup, required String address, required String preference,
-      required LatLng from, required LatLng to, bool openToAll = false}) async {
+      required LatLng from, required LatLng to, required int fee, bool openToAll = false}) async {
     final row = await db.from('deliveries').insert({
       'recipient_name': recipient,
       'recipient_phone': phone,
@@ -297,6 +297,7 @@ class KivoStore extends ChangeNotifier {
       'dropoff_lat': to.latitude,
       'dropoff_lng': to.longitude,
       'open_to_all': openToAll,
+      'fee': fee,
     }).select().single();
     final delivery = Delivery.fromRow(row);
     deliveries = [delivery, ...deliveries];
@@ -328,6 +329,8 @@ class KivoStore extends ChangeNotifier {
         'id', db.auth.currentUser!.id);
     await load();
   }
+
+  Future<void> setFee(Delivery d, int fee) => _update(d, {'fee': fee});
 
   Future<void> assign(Delivery d, Rider r) => _update(d, {'rider_id': r.id});
   Future<void> setStatus(Delivery d, DeliveryStatus s) => _update(d, {'status': s.value});

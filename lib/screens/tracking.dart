@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
@@ -96,6 +97,37 @@ class _TrackingScreenState extends State<TrackingScreen> {
       if (mounted) setState(() => _route = route);
     } catch (_) {
       if (mounted) toast(context, 'The route could not load. Check your internet.');
+    }
+  }
+
+  Future<void> _setFee(Delivery d) async {
+    var typed = d.fee > 0 ? '${d.fee}' : '';
+    final fee = await showDialog<int>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Delivery price (₦)'),
+        content: TextFormField(
+          initialValue: typed,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(7),
+          ],
+          onChanged: (v) => typed = v,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(c, int.tryParse(typed)), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (fee == null || fee <= 0 || !mounted) return;
+    try {
+      await store.setFee(d, fee);
+    } catch (e) {
+      if (mounted) toast(context, errorText(e));
     }
   }
 
@@ -343,6 +375,12 @@ class _TrackingScreenState extends State<TrackingScreen> {
           const SizedBox(height: 18),
           KivoTile(icon: Icons.storefront_rounded, title: 'From', subtitle: d.pickup),
           KivoTile(icon: Icons.home_rounded, title: 'To', subtitle: d.address),
+          KivoTile(
+            icon: Icons.payments_rounded,
+            title: 'Delivery price: ₦${d.fee}',
+            subtitle: d.status == DeliveryStatus.pending ? 'Tap to change' : null,
+            onTap: d.status == DeliveryStatus.pending ? () => _setFee(d) : null,
+          ),
           KivoTile(
             icon: Icons.person_rounded,
             title: '${d.recipient} · ${d.phone}',

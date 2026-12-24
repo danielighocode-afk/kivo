@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import '../data.dart';
 import '../shared.dart';
@@ -31,6 +32,7 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _address = TextEditingController();
+  final _fee = TextEditingController();
   String _preference = 'Fastest Delivery';
   bool _open = false;
   LatLng? _from = store.business?.point;
@@ -61,6 +63,7 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
     _name.dispose();
     _phone.dispose();
     _address.dispose();
+    _fee.dispose();
     super.dispose();
   }
 
@@ -79,6 +82,7 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
       address: _address.text.trim(),
       preference: _preference,
       openToAll: _open,
+      fee: int.parse(_fee.text),
     );
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
@@ -119,6 +123,22 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
               _field(_name, 'Recipient name'),
               _field(_phone, 'Recipient phone', TextInputType.phone),
               _field(_address, 'Delivery address'),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: TextFormField(
+                  controller: _fee,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(7),
+                  ],
+                  validator: (v) => (int.tryParse(v ?? '') ?? 0) > 0
+                      ? null
+                      : 'Enter the delivery price',
+                  decoration: const InputDecoration(
+                      hintText: 'Delivery price for the rider', prefixText: '₦ '),
+                ),
+              ),
             ],
           ),
         ),
