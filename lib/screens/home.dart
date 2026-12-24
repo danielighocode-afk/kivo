@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data.dart';
 import '../motion.dart';
+import '../photo.dart';
 import '../shared.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -61,7 +62,7 @@ class _HomeShellState extends State<HomeShell> {
       1 => const AllDeliveriesScreen(),
       2 => const AnalyticsScreen(),
       3 => const ProfileScreen(),
-      _ => const _Dashboard(),
+      _ => _Dashboard(onProfile: () => setState(() => _tab = 3)),
     };
     return Scaffold(
       body: AnimatedSwitcher(
@@ -155,7 +156,9 @@ class _NavBar extends StatelessWidget {
 }
 
 class _Dashboard extends StatefulWidget {
-  const _Dashboard();
+  const _Dashboard({required this.onProfile});
+
+  final VoidCallback onProfile;
 
   @override
   State<_Dashboard> createState() => _DashboardState();
@@ -198,10 +201,9 @@ class _DashboardState extends State<_Dashboard> {
         Appear(
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: KivoColors.card,
-                child: KivoMark(size: 28),
+              Pressable(
+                onTap: widget.onProfile,
+                child: const BusinessAvatar(),
               ),
               const SizedBox(width: 12),
               Expanded(

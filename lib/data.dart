@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -34,6 +34,8 @@ class Business {
         cacNumber = r['cac_number'] as String?,
         point = _point(r['lat'], r['lng']),
         verification = r['verification_status'] as String,
+        avatarPath = r['avatar_path'] as String?,
+        note = r['verification_note'] as String?,
         trialEndsAt = DateTime.parse(r['trial_ends_at'] as String).toLocal();
 
   final String name;
@@ -42,6 +44,10 @@ class Business {
   final String? cacNumber;
   final LatLng? point;
   final String verification;
+  final String? avatarPath;
+
+  /// Why the admin rejected the documents, if they did.
+  final String? note;
   final DateTime trialEndsAt;
 }
 
@@ -149,6 +155,12 @@ class KivoStore extends ChangeNotifier {
   List<Dispute> disputes = [];
   Map<String, Otp> otps = {};
 
+  /// A link to the business's profile picture.
+  String? photoUrl;
+
+  /// Names of the files the business has uploaded.
+  Set<String> files = {};
+
   /// Your employed riders (not independents who took a job).
   List<Rider> get myRiders => riders.where((r) => r.employed).toList();
 
@@ -163,7 +175,39 @@ class KivoStore extends ChangeNotifier {
     deliveries = d.map(Delivery.fromRow).toList();
     disputes = p.map(Dispute.fromRow).toList();
     await _loadOtps();
+    await _loadFiles();
     notifyListeners();
+  }
+
+  Future<void> _loadFiles() async {
+    try {
+      final uid = db.auth.currentUser!.id;
+      final bucket = db.storage.from('business-files');
+      files = (await bucket.list(path: uid)).map((f) => f.name).toSet();
+      final path = business?.avatarPath;
+      if (path != null && photoUrl == null) {
+        photoUrl = await bucket.createSignedUrl(path, 60 * 60 * 24 * 7);
+      }
+    } catch (_) {
+      // The rest of the app still works; pictures return on the next refresh.
+    }
+  }
+
+  /// Saves a picture or document. [name] is 'photo', 'owner_id' or 'cac_certificate'.
+  Future<void> upload(String name, Uint8List bytes, String type) async {
+    final uid = db.auth.currentUser!.id;
+    await db.storage.from('business-files').uploadBinary('$uid/$name', bytes,
+        fileOptions: FileOptions(upsert: true, contentType: type));
+    if (name == 'photo') {
+      await db.from('businesses').update({'avatar_path': '$uid/$name'}).eq('id', uid);
+      photoUrl = null;
+    }
+    await load();
+  }
+
+  Future<void> submitForApproval() async {
+    await db.rpc('submit_business_verification');
+    await load();
   }
 
   Future<void> _loadOtps() async {
@@ -209,6 +253,8 @@ class KivoStore extends ChangeNotifier {
     deliveries = [];
     disputes = [];
     otps = {};
+    photoUrl = null;
+    files = {};
   }
 
   Rider? riderById(String? id) {

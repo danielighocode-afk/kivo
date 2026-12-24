@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../charts.dart';
 import '../data.dart';
 import '../motion.dart';
+import '../photo.dart';
 import '../shared.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -75,15 +76,25 @@ class ProfileScreen extends StatelessWidget {
                     Align(
                       alignment: Alignment.bottomCenter,
                       child: Appear(
-                        child: CircleAvatar(
-                          radius: 56,
-                          backgroundColor: KivoColors.card,
-                          child: CircleAvatar(
-                            radius: 50,
-                            backgroundColor: KivoColors.lavender,
-                            child: Icon(Icons.storefront_rounded,
-                                size: 48, color: KivoColors.purple),
-                          ),
+                        child: Pressable(
+                          onTap: () => pickAndUpload(context, 'photo'),
+                          child: Stack(children: [
+                            CircleAvatar(
+                              radius: 56,
+                              backgroundColor: KivoColors.card,
+                              child: const BusinessAvatar(radius: 50),
+                            ),
+                            const Positioned(
+                              right: 0,
+                              bottom: 4,
+                              child: CircleAvatar(
+                                radius: 16,
+                                backgroundColor: KivoColors.purple,
+                                child: Icon(Icons.photo_camera_rounded,
+                                    size: 17, color: Colors.white),
+                              ),
+                            ),
+                          ]),
                         ),
                       ),
                     ),
@@ -111,7 +122,12 @@ class ProfileScreen extends StatelessWidget {
                             const Color(0xFF7C4A03),
                             icon: Icons.workspace_premium_rounded),
                         _Badge(
-                            business.verification == 'verified' ? 'Verified' : 'Not verified',
+                            switch (business.verification) {
+                              'verified' => 'Verified',
+                              'pending' => 'Waiting for approval',
+                              'rejected' => 'Rejected',
+                              _ => 'Not verified',
+                            },
                             KivoColors.lavender,
                             KivoColors.text),
                       ],
