@@ -1,7 +1,7 @@
 name: kivo_business
 description: KIVO Business - delivery management for businesses.
 publish_to: none
-version: 0.6.0+7
+version: 0.7.0+8
 
 environment:
   sdk: ">=3.6.0 <4.0.0"

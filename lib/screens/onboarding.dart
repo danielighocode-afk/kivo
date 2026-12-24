@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../data.dart';
 import '../motion.dart';
 import '../theme.dart';
@@ -20,7 +22,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 2200), () {
+    _timer = Timer(const Duration(milliseconds: 2800), () {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
@@ -38,39 +40,13 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(gradient: KivoColors.heroGradient),
-        child: const SafeArea(
-          child: Column(
-            children: [
-              Spacer(flex: 2),
-              KivoMark(size: 130, color: Colors.white),
-              Text('KIVO',
-                  style: TextStyle(color: Colors.white, fontSize: 52, fontWeight: FontWeight.w900)),
-              SizedBox(height: 14),
-              Text('Move. Deliver. Grow.',
-                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
-              SizedBox(height: 24),
-              Text('Smart Delivery\nManagement for Businesses',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70)),
-              Spacer(),
-              _DriveIn(),
-              Spacer(),
-              SizedBox(
-                width: 140,
-                child: LinearProgressIndicator(color: Colors.white, backgroundColor: Colors.white24),
-              ),
-              SizedBox(height: 32),
-            ],
-          ),
+  Widget build(BuildContext context) => const AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: Color(0xFF1B0A45),
+          body: _SplashScene(),
         ),
-      ),
-    );
-  }
+      );
 }
 
 class WelcomeScreen extends StatefulWidget {
@@ -178,17 +154,79 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 }
 
-/// The scooter rides in from the left on the splash screen.
-class _DriveIn extends StatelessWidget {
-  const _DriveIn();
+/// The city splash: the van and rider drive in and bounce, the drone floats.
+class _SplashScene extends StatefulWidget {
+  const _SplashScene();
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: -1, end: 0),
-        duration: const Duration(milliseconds: 1400),
-        curve: Curves.easeOutBack,
-        builder: (context, x, child) =>
-            Transform.translate(offset: Offset(x * 320, 0), child: child),
-        child: Image.asset('assets/images/scooter.png', height: 190),
+  State<_SplashScene> createState() => _SplashSceneState();
+}
+
+class _SplashSceneState extends State<_SplashScene> with TickerProviderStateMixin {
+  late final _enter =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..forward();
+  late final _idle =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat();
+
+  @override
+  void dispose() {
+    _enter.dispose();
+    _idle.dispose();
+    super.dispose();
+  }
+
+  /// One picture on the 672 x 1470 scene. [from] is where it drives in from.
+  Widget _moving(String name, double left, double top, double width,
+          {required Offset from, required double bounce, double delay = 0, int speed = 1}) =>
+      Positioned(
+        left: left,
+        top: top,
+        width: width,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_enter, _idle]),
+          builder: (context, child) {
+            final away = 1 - Curves.easeOutCubic.transform(_enter.value);
+            final up = sin(_idle.value * 2 * pi * speed + delay) * bounce;
+            return Transform.translate(offset: from * away + Offset(0, up), child: child);
+          },
+          child: Image.asset('assets/images/splash_$name.png'),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          FittedBox(
+            fit: BoxFit.cover,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              width: 672,
+              height: 1470,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                      child: Image.asset('assets/images/splash_bg.jpg', fit: BoxFit.cover)),
+                  _moving('drone', 335, 735, 175, from: const Offset(420, -90), bounce: 12),
+                  _moving('van', 372, 1040, 255,
+                      from: const Offset(360, 190), bounce: 3, delay: 2, speed: 3),
+                  _moving('rider', 140, 1045, 225,
+                      from: const Offset(-420, -40), bounce: 4, speed: 2),
+                ],
+              ),
+            ),
+          ),
+          const Positioned(
+            bottom: 32,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: SizedBox(
+                width: 140,
+                child: LinearProgressIndicator(color: Colors.white, backgroundColor: Colors.white24),
+              ),
+            ),
+          ),
+        ],
       );
 }

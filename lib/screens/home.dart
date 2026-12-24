@@ -270,12 +270,19 @@ class _DashboardState extends State<_Dashboard> {
           const SizedBox(height: 14),
           Appear(
             order: 3,
-            child: Row(
+            child: Column(
               children: [
-                _stat('Delivered', DeliveryStatus.delivered),
-                _stat('In Transit', DeliveryStatus.inTransit),
-                _stat('Pending', DeliveryStatus.pending),
-                _stat('Delayed', DeliveryStatus.delayed),
+                Row(children: [
+                  _stat('Delivered', DeliveryStatus.delivered, 'delivered'),
+                  const SizedBox(width: 12),
+                  _stat('In Transit', DeliveryStatus.inTransit, 'transit'),
+                ]),
+                const SizedBox(height: 12),
+                Row(children: [
+                  _stat('Pending', DeliveryStatus.pending, 'pending'),
+                  const SizedBox(width: 12),
+                  _stat('Delayed', DeliveryStatus.delayed, 'delayed'),
+                ]),
               ],
             ),
           ),
@@ -307,20 +314,38 @@ class _DashboardState extends State<_Dashboard> {
     );
   }
 
-  Widget _stat(String label, DeliveryStatus status) => Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: KivoCard(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Column(
-              children: [
-                Icon(status.icon, color: status.color),
-                CountUp(store.count(status),
-                    style: TextStyle(
-                        fontSize: 22, fontWeight: FontWeight.w800, color: status.color)),
-                Text(label, style: TextStyle(fontSize: 11, color: KivoColors.muted)),
-              ],
-            ),
+  Widget _stat(String label, DeliveryStatus status, String picture) => Expanded(
+        child: Container(
+          height: 132,
+          decoration: BoxDecoration(
+              color: KivoColors.card,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: softShadow),
+          child: Stack(
+            children: [
+              Positioned(
+                right: 4,
+                bottom: 4,
+                width: 100,
+                height: 82,
+                child: Image.asset('assets/images/stat_$picture.png',
+                    fit: BoxFit.contain, alignment: Alignment.bottomRight),
+              ),
+              Positioned(
+                left: 14,
+                top: 12,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                    CountUp(store.count(status),
+                        style: TextStyle(
+                            fontSize: 28, fontWeight: FontWeight.w800, color: status.color)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       );
