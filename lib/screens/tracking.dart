@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
 import '../maps.dart';
@@ -25,6 +26,8 @@ class _TrackingScreenState extends State<TrackingScreen> {
   static const _openSize = 0.46;
   RouteInfo? _route;
   RiderSpot? _spot;
+  RouteInfo? _riderRoute;
+  LatLng? _routedFrom, _routedTo;
   Timer? _timer;
   bool _polling = false;
 
@@ -50,12 +53,38 @@ class _TrackingScreenState extends State<TrackingScreen> {
     try {
       await store.refresh(d.id);
       final spot = await store.riderLocation(d.id);
-      if (mounted) setState(() => _spot = spot);
+      if (!mounted) return;
+      setState(() => _spot = spot);
+      await _routeRider();
     } catch (_) {
       // Keep what is on screen; the next tick tries again.
     } finally {
       _polling = false;
     }
+  }
+
+  /// The road from the rider to their next stop, with distance and time.
+  Future<void> _routeRider() async {
+    final d = store.deliveryById(widget.deliveryId);
+    final here = _spot?.point;
+    final toCustomer = d?.riderStage == 'picked_up' || d?.riderStage == 'at_customer';
+    final end = toCustomer ? d?.dropoffPoint : d?.pickupPoint;
+    if (here == null || end == null || d == null || !d.status.isActive) {
+      if (_riderRoute != null) setState(() => _riderRoute = null);
+      _routedFrom = null;
+      return;
+    }
+    // Ask again only when the next stop changes or the rider has moved.
+    if (_routedFrom != null &&
+        _routedTo == end &&
+        const Distance().as(LengthUnit.Meter, _routedFrom!, here) < 80) {
+      return;
+    }
+    final route = await findRoute(here, end);
+    if (!mounted) return;
+    _routedFrom = here;
+    _routedTo = end;
+    setState(() => _riderRoute = route);
   }
 
   Future<void> _loadRoute() async {
@@ -104,6 +133,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 pickup: d.pickupPoint,
                 dropoff: d.dropoffPoint,
                 route: _route,
+                riderRoute: _riderRoute,
                 riders: [
                   if (_spot != null && d.status.isActive) MapRider(_spot!.point),
                 ],
@@ -217,6 +247,12 @@ class _TrackingScreenState extends State<TrackingScreen> {
                       if (stage != null)
                         Text(stage,
                             style: TextStyle(fontSize: 12, color: KivoColors.muted)),
+                      if (_riderRoute != null && d.status.isActive)
+                        Text(
+                            '${_riderRoute!.km.toStringAsFixed(1)} km · '
+                            '~${_riderRoute!.minutes} min from '
+                            '${d.riderStage == 'picked_up' || d.riderStage == 'at_customer' ? 'customer' : 'pickup'}',
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
                       if (_spot != null && d.status.isActive)
                         Text(_seen(_spot!.updatedAt!),
                             style: TextStyle(fontSize: 12, color: KivoColors.muted)),

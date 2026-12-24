@@ -96,6 +96,7 @@ class LiveMap extends StatefulWidget {
     this.pickup,
     this.dropoff,
     this.route,
+    this.riderRoute,
     this.riders = const [],
     this.controller,
     this.onMoved,
@@ -106,6 +107,9 @@ class LiveMap extends StatefulWidget {
   final LatLng? pickup;
   final LatLng? dropoff;
   final RouteInfo? route;
+
+  /// From the rider to their next stop.
+  final RouteInfo? riderRoute;
   final List<MapRider> riders;
   final MapController? controller;
   final ValueChanged<LatLng>? onMoved;
@@ -155,8 +159,10 @@ class _LiveMapState extends State<LiveMap> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(LiveMap old) {
     super.didUpdateWidget(old);
-    if (old.route != widget.route && widget.route != null) {
-      _draw.forward(from: 0);
+    final newRoute = old.route != widget.route && widget.route != null;
+    if (newRoute) _draw.forward(from: 0);
+    // Fit once when the rider first appears, then leave the map where it is.
+    if (newRoute || (old.riderRoute == null && widget.riderRoute != null)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _ready) _fit();
       });
@@ -175,6 +181,7 @@ class _LiveMapState extends State<LiveMap> with TickerProviderStateMixin {
         if (widget.pickup != null) widget.pickup!,
         if (widget.dropoff != null) widget.dropoff!,
         ...?widget.route?.points,
+        ...?widget.riderRoute?.points,
       ];
 
   CameraFit? get _cameraFit => _important.length < 2
@@ -311,11 +318,22 @@ class _LiveMapState extends State<LiveMap> with TickerProviderStateMixin {
                   ]);
                 },
               ),
+            if (widget.riderRoute != null)
+              PolylineLayer(polylines: [
+                Polyline(
+                  points: widget.riderRoute!.points,
+                  strokeWidth: 5,
+                  color: KivoColors.navy,
+                  borderStrokeWidth: 2,
+                  borderColor: Colors.white,
+                ),
+              ]),
             MarkerLayer(markers: [
               if (_me != null)
                 Marker(point: _me!, width: 60, height: 60, child: const _MyDot()),
-              for (final r in widget.riders)
-                Marker(
+              if (widget.riders.length > 1)
+                for (final r in widget.riders)
+                  Marker(
                   point: r.point,
                   width: 46,
                   height: 46,
@@ -328,6 +346,16 @@ class _LiveMapState extends State<LiveMap> with TickerProviderStateMixin {
                     route == null ? 'Drop-off' : 'Drop-off · ${route.minutes} min',
                     KivoColors.purple),
             ]),
+            // A single rider glides between positions instead of jumping.
+            if (widget.riders.length == 1)
+              TweenAnimationBuilder<LatLng>(
+                tween: _LatLngTween(end: widget.riders.first.point),
+                duration: const Duration(seconds: 8),
+                builder: (context, point, child) => MarkerLayer(markers: [
+                  Marker(point: point, width: 46, height: 46, rotate: true, child: child!),
+                ]),
+                child: Image.asset('assets/images/scooter.png'),
+              ),
           ],
         ),
         Positioned(
@@ -351,6 +379,14 @@ class _LiveMapState extends State<LiveMap> with TickerProviderStateMixin {
       ],
     );
   }
+}
+
+class _LatLngTween extends Tween<LatLng> {
+  _LatLngTween({super.end});
+
+  @override
+  LatLng lerp(double t) => LatLng(begin!.latitude + (end!.latitude - begin!.latitude) * t,
+      begin!.longitude + (end!.longitude - begin!.longitude) * t);
 }
 
 /// The pulsing blue "you are here" dot.
