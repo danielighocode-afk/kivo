@@ -439,3 +439,61 @@ class _MyDotState extends State<_MyDot> with SingleTickerProviderStateMixin {
         ],
       );
 }
+
+/// One row under the search fields. [id] is looked up when tapped; [point] is
+/// already known for recent places.
+class Suggestion {
+  Suggestion(this.name, this.detail, {this.id, this.point, this.km});
+
+  final String name;
+  final String detail;
+  final String? id;
+  final LatLng? point;
+  final double? km;
+}
+
+/// Suggestions while typing: streets, areas and named places near [near].
+/// Mapbox bills one [session] (several keystrokes and one pick) as one search.
+Future<List<Suggestion>> suggestPlaces(String query, LatLng near, String session) async {
+  final json = await _get(Uri.https('api.mapbox.com', '/search/searchbox/v1/suggest', {
+    'q': query,
+    'country': 'ng',
+    'limit': '8',
+    'proximity': '${near.longitude},${near.latitude}',
+    'origin': '${near.longitude},${near.latitude}',
+    'session_token': session,
+    'access_token': mapboxToken,
+  }));
+  return [
+    for (final s in json['suggestions'] as List<dynamic>)
+      Suggestion(
+        s['name'] as String,
+        (s['full_address'] ?? s['place_formatted'] ?? '') as String,
+        id: s['mapbox_id'] as String,
+        km: s['distance'] == null ? null : (s['distance'] as num) / 1000,
+      ),
+  ];
+}
+
+/// The map point of a suggestion.
+Future<LatLng> retrievePlace(String id, String session) async {
+  final json = await _get(Uri.https('api.mapbox.com', '/search/searchbox/v1/retrieve/$id', {
+    'session_token': session,
+    'access_token': mapboxToken,
+  }));
+  final c = (json['features'] as List<dynamic>).first['geometry']['coordinates'] as List<dynamic>;
+  return LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble());
+}
+
+/// A readable name for a pin chosen on the map. Null if there is none.
+Future<String?> nameOfPoint(LatLng p) async {
+  final json = await _get(Uri.https('api.mapbox.com', '/search/geocode/v6/reverse', {
+    'longitude': '${p.longitude}',
+    'latitude': '${p.latitude}',
+    'access_token': mapboxToken,
+  }));
+  final features = json['features'] as List<dynamic>;
+  if (features.isEmpty) return null;
+  final properties = features.first['properties'] as Map<String, dynamic>;
+  return (properties['full_address'] ?? properties['name']) as String?;
+}

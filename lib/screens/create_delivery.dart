@@ -8,20 +8,33 @@ import '../widgets.dart';
 import 'tracking.dart';
 import 'picker.dart';
 import 'riders.dart';
+import 'route.dart';
 import 'verification.dart';
 
-/// Opens Create Delivery, asking for the pickup address first if it is missing.
+/// Starts a new delivery at the route screen, asking for the pickup address first if it is missing.
 void startDelivery(BuildContext context) {
   if (store.business?.address == null) {
     toast(context, 'Add your business address first');
     push<void>(context, const VerificationScreen());
   } else {
-    push<void>(context, const CreateDeliveryScreen());
+    push<void>(context, const RouteScreen());
   }
 }
 
 class CreateDeliveryScreen extends StatefulWidget {
-  const CreateDeliveryScreen({super.key, this.forRider = false});
+  const CreateDeliveryScreen(
+      {super.key,
+      this.forRider = false,
+      this.from,
+      this.to,
+      this.pickupAddress,
+      this.dropoffAddress});
+
+  /// Already chosen on the route screen.
+  final LatLng? from;
+  final LatLng? to;
+  final String? pickupAddress;
+  final String? dropoffAddress;
 
   /// True when a rider is already chosen: saves and hands the delivery back.
   final bool forRider;
@@ -34,19 +47,20 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _phone = TextEditingController();
-  final _address = TextEditingController();
+  late final _address = TextEditingController(text: widget.dropoffAddress);
   final _fee = TextEditingController();
   String _preference = 'Fastest Delivery';
   bool _open = false;
-  LatLng? _from = store.business?.point;
-  LatLng? _to;
+  late LatLng? _from = widget.from ?? store.business?.point;
+  late LatLng? _to = widget.to;
+  late final String? _pickup = widget.pickupAddress ?? store.business?.address;
 
   Future<void> _pickFrom() async {
     final point = await pickLocation(context,
-        title: 'Where is the pickup?', start: _from, query: store.business?.address ?? '');
+        title: 'Where is the pickup?', start: _from, query: _pickup ?? '');
     if (point == null || !mounted) return;
     setState(() => _from = point);
-    if (store.business?.point == null) {
+    if (store.business?.point == null && _pickup == store.business?.address) {
       try {
         await store.saveBusinessPoint(point);
       } catch (e) {
@@ -81,7 +95,7 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
       to: _to!,
       recipient: _name.text.trim(),
       phone: _phone.text.trim(),
-      pickup: store.business!.address!,
+      pickup: _pickup!,
       address: _address.text.trim(),
       preference: _preference,
       openToAll: !widget.forRider && _open,
@@ -91,6 +105,10 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
     if (widget.forRider) {
       Navigator.of(context).pop(delivery);
       return;
+    }
+    // Back from tracking should not return to the finished route screen.
+    if (widget.from != null) {
+      Navigator.of(context).removeRouteBelow(ModalRoute.of(context)!);
     }
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
       builder: (_) => TrackingScreen(deliveryId: delivery.id),
@@ -115,8 +133,8 @@ class _CreateDeliveryScreenState extends State<CreateDeliveryScreen> {
         const SectionTitle('Pickup Location'),
         KivoTile(
             icon: Icons.location_on_rounded,
-            title: store.business?.name ?? '',
-            subtitle: store.business?.address),
+            title: _pickup == store.business?.address ? store.business?.name ?? '' : 'Pickup',
+            subtitle: _pickup),
         KivoTile(
           icon: _from == null ? Icons.add_location_alt_rounded : Icons.check_circle_rounded,
           title: _from == null ? 'Set pickup pin on map' : 'Pickup pin set',
