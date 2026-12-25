@@ -32,6 +32,8 @@ jobs:
           sed -i 's|android:label="[^"]*"|android:label="KIVO Business"|' "$manifest"
           sed -i 's|<application|<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>\n    <application|' "$manifest"
 
+      - run: sh tool/android_login.sh
+
       - name: Skip the release lint check
         run: |
           printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n    }\n}\n' >> android/app/build.gradle.kts
