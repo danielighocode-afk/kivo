@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'data.dart';
 
 /// Fades and lifts its child into place. Higher [order] starts slightly later.
 class Appear extends StatelessWidget {
@@ -115,5 +116,22 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
           padding: const EdgeInsets.all(20),
           children: [_block(52), _block(52), _block(140), _block(170), _block(90)],
         ),
+      );
+}
+
+/// Money that counts up when it first shows, and rolls to each new amount.
+class Money extends StatelessWidget {
+  const Money(this.value, {super.key, this.style, this.prefix = ''});
+
+  final int value;
+  final TextStyle? style;
+  final String prefix;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: value.toDouble()),
+        duration: const Duration(milliseconds: 1100),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => Text('$prefix${naira(v.round())}', style: style),
       );
 }

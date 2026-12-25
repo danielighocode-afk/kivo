@@ -319,7 +319,7 @@ class PaymentsScreen extends StatelessWidget {
           return KivoPage(
             title: 'Payments',
             children: [
-              Row(children: [StatBox(naira(due), 'Owed to independent riders')]),
+              Row(children: [StatBox('', 'Owed to independent riders', money: due)]),
               const SectionTitle('Transaction History'),
               if (charged.isEmpty)
                 const EmptyState('No payments yet.'),
@@ -381,7 +381,7 @@ class AnalyticsScreen extends StatelessWidget {
                 const SizedBox(width: 8),
                 StatBox('$delivered', 'Delivered'),
                 const SizedBox(width: 8),
-                StatBox(naira(spent), 'Total Paid'),
+                StatBox('', 'Total Paid', money: spent),
               ]),
               const SectionTitle('By status'),
               for (final s in DeliveryStatus.values)

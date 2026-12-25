@@ -166,7 +166,11 @@ class Avatar extends StatelessWidget {
 }
 
 class StatBox extends StatelessWidget {
-  const StatBox(this.value, this.label, {super.key, this.icon, this.color = KivoColors.purple});
+  const StatBox(this.value, this.label,
+      {super.key, this.icon, this.color = KivoColors.purple, this.money});
+
+  /// Shown as counting money in place of [value].
+  final int? money;
 
   final String value;
   final String label;
@@ -182,8 +186,11 @@ class StatBox extends StatelessWidget {
               if (icon != null) Icon(icon, color: color),
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(value,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                child: money == null
+                    ? Text(value,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))
+                    : Money(money!,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               ),
               FittedBox(
                 fit: BoxFit.scaleDown,
