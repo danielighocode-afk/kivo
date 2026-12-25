@@ -78,7 +78,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
                   width: i == _page ? 18 : 7,
                   height: 7,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF5B21E6).withValues(alpha: i == _page ? 1 : 0.25),
+                    color: const Color(0xFF8C5CCC).withValues(alpha: i == _page ? 1 : 0.25),
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),

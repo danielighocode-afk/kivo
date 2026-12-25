@@ -5,8 +5,8 @@ class KivoColors {
   /// Set by the app before it builds, so the colours below follow the theme.
   static bool dark = false;
 
-  static const purple = Color(0xFF5B21E6);
-  static const navy = Color(0xFF12102A);
+  static const purple = Color(0xFF8C5CCC);
+  static const navy = Color(0xFF241238);
   static const blue = Color(0xFF2563EB);
   static const green = Color(0xFF16A34A);
   static const orange = Color(0xFFF59E0B);
@@ -28,7 +28,7 @@ class KivoColors {
 }
 
 const softShadow = [
-  BoxShadow(color: Color(0x145B21E6), blurRadius: 18, offset: Offset(0, 6)),
+  BoxShadow(color: Color(0x148C5CCC), blurRadius: 18, offset: Offset(0, 6)),
 ];
 
 /// The person's choice: follow the phone, always light or always dark.
