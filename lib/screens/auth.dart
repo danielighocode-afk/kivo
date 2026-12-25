@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data.dart';
 import '../google.dart';
 import '../shared.dart';
+import '../signup_ui.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'onboarding.dart';
@@ -35,11 +37,11 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _form = GlobalKey<FormState>();
   final _business = TextEditingController();
   final _emailText = TextEditingController();
   final _phoneText = TextEditingController();
   final _passwordText = TextEditingController();
+  final _address = TextEditingController();
   String? _type;
 
   @override
@@ -48,20 +50,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailText.dispose();
     _phoneText.dispose();
     _passwordText.dispose();
+    _address.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
-    final result = await db.auth.signUp(
-      email: _emailText.text.trim(),
-      password: _passwordText.text,
-      data: {
-        'business_name': _business.text.trim(),
-        'business_type': _type,
-        'phone': _phoneText.text.trim(),
-      },
-    );
+    final phone = nigerianPhone(_phoneText.text);
+    final problem = _required(_business.text) != null ||
+            _type == null ||
+            _required(_address.text) != null
+        ? 'Fill every box'
+        : _email(_emailText.text) ??
+            (phone == null ? 'Enter a valid phone number' : _password(_passwordText.text));
+    if (problem != null) {
+      toast(context, problem);
+      return;
+    }
+    final AuthResponse result;
+    try {
+      result = await db.auth.signUp(
+        email: _emailText.text.trim(),
+        password: _passwordText.text,
+        data: {
+          'business_name': _business.text.trim(),
+          'business_type': _type,
+          'address': _address.text.trim(),
+          'phone': phone,
+        },
+      );
+    } on AuthException catch (e) {
+      if (mounted) toast(context, e.message);
+      return;
+    } catch (_) {
+      if (mounted) toast(context, 'No connection. Try again.');
+      return;
+    }
     if (!mounted) return;
     if (result.session == null) {
       // Email confirmation is switched on in Supabase.
@@ -74,73 +97,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(),
-      body: SafeArea(
-        child: Form(
-          key: _form,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Create your business account',
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                Text('Free for your first 30 days.',
-                    style: TextStyle(color: KivoColors.muted)),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _business,
-                  validator: _required,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(hintText: 'Business name'),
-                ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  hint: const Text('Business type'),
-                  items: [
-                    for (final t in ['Restaurant', 'Supermarket', 'Pharmacy', 'Online vendor', 'Other'])
-                      DropdownMenuItem(value: t, child: Text(t)),
-                  ],
-                  onChanged: (v) => _type = v,
-                  validator: (_) => _type == null ? 'Choose a business type' : null,
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _emailText,
-                  validator: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(hintText: 'Email'),
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _phoneText,
-                  validator: _phone,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(hintText: 'Phone number'),
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _passwordText,
-                  validator: _password,
-                  obscureText: true,
-                  decoration: const InputDecoration(hintText: 'Password'),
-                ),
-                const SizedBox(height: 24),
-                BusyButton(label: 'Create Account', onPressed: _submit),
-                const GoogleButton(
-                    redirect: 'com.kivo.business://login-callback', next: businessGate),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SignUpLayout(
+        art: 'assets/images/signup_vendor.png',
+        google: const GoogleButton(
+            redirect: 'com.kivo.business://login-callback', next: businessGate),
+        fields: [
+          Field(_business, 'Business Name', Icons.storefront),
+          CategoryField(value: _type, onChanged: (v) => _type = v),
+          Field(_address, 'Business Address', Icons.location_on),
+          Field(_emailText, 'Email Address', Icons.mail,
+              type: TextInputType.emailAddress),
+          PhoneField(_phoneText),
+          PasswordField(_passwordText),
+        ],
+        onSubmit: _submit,
+        onSignIn: () => Navigator.of(context).pushReplacement(
+            MaterialPageRoute<void>(builder: (_) => const SignInScreen())),
+      );
 }
 
 class SignInScreen extends StatefulWidget {
@@ -210,6 +183,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 ),
                 const SizedBox(height: 24),
                 BusyButton(label: 'Sign In', onPressed: _submit),
+                const SizedBox(height: 12),
                 const GoogleButton(
                     redirect: 'com.kivo.business://login-callback', next: businessGate),
               ],
