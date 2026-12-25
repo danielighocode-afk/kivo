@@ -4,8 +4,6 @@ import '../data.dart';
 import '../google.dart';
 import '../shared.dart';
 import '../signup_ui.dart';
-import '../theme.dart';
-import '../widgets.dart';
 import 'onboarding.dart';
 
 String? _required(String? v) =>
@@ -111,7 +109,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           PasswordField(_passwordText),
         ],
         onSubmit: _submit,
-        onSignIn: () => Navigator.of(context).pushReplacement(
+        onSwitch: () => Navigator.of(context).pushReplacement(
             MaterialPageRoute<void>(builder: (_) => const SignInScreen())),
       );
 }
@@ -124,10 +122,8 @@ class SignInScreen extends StatefulWidget {
 }
 
 class _SignInScreenState extends State<SignInScreen> {
-  final _form = GlobalKey<FormState>();
   final _emailText = TextEditingController();
   final _passwordText = TextEditingController();
-  bool _hidden = true;
 
   @override
   void dispose() {
@@ -137,60 +133,35 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
-    await db.auth.signInWithPassword(
-        email: _emailText.text.trim(), password: _passwordText.text);
-    if (mounted) _openHome(context);
+    final problem = _email(_emailText.text) ?? _password(_passwordText.text);
+    if (problem != null) {
+      toast(context, problem);
+      return;
+    }
+    try {
+      await db.auth.signInWithPassword(
+          email: _emailText.text.trim(), password: _passwordText.text);
+      if (mounted) _openHome(context);
+    } on AuthException catch (e) {
+      if (mounted) toast(context, e.message);
+    } catch (_) {
+      if (mounted) toast(context, 'No connection. Try again.');
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(),
-      body: SafeArea(
-        child: Form(
-          key: _form,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Align(alignment: Alignment.centerLeft, child: KivoLogo()),
-                const SizedBox(height: 28),
-                const Text('Welcome back',
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _emailText,
-                  validator: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(hintText: 'Email'),
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _passwordText,
-                  validator: _password,
-                  obscureText: _hidden,
-                  decoration: InputDecoration(
-                    hintText: 'Password',
-                    suffixIcon: IconButton(
-                      tooltip: _hidden ? 'Show password' : 'Hide password',
-                      icon: Icon(_hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                      onPressed: () => setState(() => _hidden = !_hidden),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                BusyButton(label: 'Sign In', onPressed: _submit),
-                const SizedBox(height: 12),
-                const GoogleButton(
-                    redirect: 'com.kivo.business://login-callback', next: businessGate),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SignUpLayout(
+        signIn: true,
+        art: 'assets/images/signup_vendor.png',
+        google: const GoogleButton(
+            redirect: 'com.kivo.business://login-callback', next: businessGate),
+        fields: [
+          Field(_emailText, 'Email Address', Icons.mail,
+              type: TextInputType.emailAddress),
+          PasswordField(_passwordText, hint: 'Password'),
+        ],
+        onSubmit: _submit,
+        onSwitch: () => Navigator.of(context).pushReplacement(
+            MaterialPageRoute<void>(builder: (_) => const RegisterScreen())),
+      );
 }

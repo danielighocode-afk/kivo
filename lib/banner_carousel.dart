@@ -33,7 +33,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
 
   void _play() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 2), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (_pages.hasClients) {
         _pages.nextPage(duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
       }
