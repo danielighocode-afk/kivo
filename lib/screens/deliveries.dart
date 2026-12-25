@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../charts.dart';
+import '../chat.dart';
 import '../data.dart';
 import '../motion.dart';
 import '../shared.dart';
@@ -120,6 +121,7 @@ class DeliveryTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
+                UnreadBadge(delivery.id),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
@@ -153,6 +155,46 @@ class _AllDeliveriesScreenState extends State<AllDeliveriesScreen> {
   String _filter = 'All';
   String _query = '';
   DeliveryStatus? _status;
+  String _period = 'Month';
+
+  /// Day is today; Week and Month are the last 7 and 30 days.
+  bool _inPeriod(Delivery d) {
+    final now = DateTime.now();
+    final days = switch (_period) { 'Day' => 1, 'Week' => 7, _ => 30 };
+    return !d.createdAt.isBefore(DateTime(now.year, now.month, now.day - days + 1));
+  }
+
+  Widget _pills(List<String> names, String chosen, ValueChanged<String> onPick) => Row(
+        children: [
+          for (final (i, name) in names.indexed) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => onPick(name),
+                child: Container(
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: chosen == name ? KivoColors.purple : KivoColors.lavender,
+                      borderRadius: BorderRadius.circular(14)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(name,
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: chosen == name ? Colors.white : KivoColors.text)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
 
   bool _matches(Delivery d) {
     final inFilter = switch (_filter) {
@@ -170,7 +212,8 @@ class _AllDeliveriesScreenState extends State<AllDeliveriesScreen> {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: store,
         builder: (context, _) {
-          final list = store.deliveries.where(_matches).toList();
+          final recent = store.deliveries.where(_inPeriod).toList();
+          final list = recent.where(_matches).toList();
           return KivoPage(
             title: 'All Deliveries',
             actions: [
@@ -187,8 +230,13 @@ class _AllDeliveriesScreenState extends State<AllDeliveriesScreen> {
                     hintText: 'Search deliveries...', prefixIcon: Icon(Icons.search_rounded)),
               ),
               const SizedBox(height: 12),
+              _pills(['Day', 'Week', 'Month'], _period, (p) => setState(() => _period = p)),
+              const SizedBox(height: 12),
               StatusDonut(
-                counts: {for (final s in DeliveryStatus.values) s: store.count(s)},
+                counts: {
+                  for (final s in DeliveryStatus.values)
+                    s: recent.where((d) => d.status == s).length
+                },
                 selected: _status,
                 onSelect: (s) => setState(() {
                   _status = _status == s ? null : s;
@@ -196,20 +244,13 @@ class _AllDeliveriesScreenState extends State<AllDeliveriesScreen> {
                 }),
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final f in ['All', 'Active', 'Completed', 'Cancelled'])
-                    ChoiceChip(
-                      label: Text(f),
-                      selected: _filter == f,
-                      onSelected: (_) => setState(() {
+              _pills(
+                  ['All', 'Active', 'Completed', 'Cancelled'],
+                  _filter,
+                  (f) => setState(() {
                         _filter = f;
                         _status = null;
-                      }),
-                    ),
-                ],
-              ),
+                      })),
               const SizedBox(height: 12),
               if (list.isEmpty) const EmptyState('No deliveries here yet.'),
               for (final (i, d) in list.indexed)

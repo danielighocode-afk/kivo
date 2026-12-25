@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../chat.dart';
 import '../data.dart';
 import '../maps.dart';
 import '../rider_picture.dart';
@@ -325,12 +325,29 @@ class _TrackingScreenState extends State<TrackingScreen> {
                     onPressed: () => callNumber(context, rider.phone),
                     icon: const Icon(Icons.call_rounded),
                   ),
-                  IconButton.filledTonal(
-                    tooltip: 'Text rider',
-                    onPressed: () => launchUrl(
-                        Uri(scheme: 'sms', path: rider.phone.replaceAll(' ', ''))),
-                    icon: const Icon(Icons.chat_bubble_rounded),
-                  ),
+                  Column(children: [
+                    IconButton.filledTonal(
+                      tooltip: 'Message rider',
+                      onPressed: () => push<void>(
+                          context,
+                          ChatScreen(
+                            deliveryId: d.id,
+                            quickReplies: const [
+                              'Where are you now?',
+                              'The package is ready',
+                              'Please call me',
+                              'Thank you',
+                            ],
+                            package: Image.asset('assets/images/box.png'),
+                            background: KivoColors.lavender,
+                            card: KivoColors.card,
+                            ink: KivoColors.text,
+                            muted: KivoColors.muted,
+                          )),
+                      icon: const Icon(Icons.chat_bubble_rounded),
+                    ),
+                    UnreadBadge(d.id),
+                  ]),
                 ],
               ],
             ),

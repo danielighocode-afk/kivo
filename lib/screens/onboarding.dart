@@ -6,8 +6,12 @@ import '../data.dart';
 import '../motion.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../google.dart';
 import 'auth.dart';
 import 'home.dart';
+
+Widget businessGate() =>
+    const AccountGate(role: 'business', home: HomeShell(), welcome: WelcomeScreen());
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -28,7 +32,7 @@ class _SplashScreenState extends State<SplashScreen> {
         MaterialPageRoute<void>(
             builder: (_) => db.auth.currentSession == null
                 ? const WelcomeScreen()
-                : const HomeShell()),
+                : businessGate()),
       );
     });
   }

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import '../data.dart';
+import '../google.dart';
 import '../shared.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'home.dart';
+import 'onboarding.dart';
 
 String? _required(String? v) =>
     (v == null || v.trim().isEmpty) ? 'This field is required' : null;
@@ -22,7 +23,7 @@ String? _password(String? v) =>
     (v ?? '').length < 8 ? 'Use at least 8 characters' : null;
 
 void _openHome(BuildContext context) => Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const HomeShell()),
+      MaterialPageRoute<void>(builder: (_) => businessGate()),
       (route) => false,
     );
 
@@ -131,6 +132,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 24),
                 BusyButton(label: 'Create Account', onPressed: _submit),
+                const GoogleButton(
+                    redirect: 'com.kivo.business://login-callback', next: businessGate),
               ],
             ),
           ),
@@ -207,6 +210,8 @@ class _SignInScreenState extends State<SignInScreen> {
                 ),
                 const SizedBox(height: 24),
                 BusyButton(label: 'Sign In', onPressed: _submit),
+                const GoogleButton(
+                    redirect: 'com.kivo.business://login-callback', next: businessGate),
               ],
             ),
           ),

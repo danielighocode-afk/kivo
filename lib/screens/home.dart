@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../banner_carousel.dart';
 import '../data.dart';
 import '../motion.dart';
 import '../photo.dart';
@@ -245,6 +246,8 @@ class _DashboardState extends State<_Dashboard> {
         ),
         const SizedBox(height: 16),
         if (q.isEmpty) ...[
+          BannerCarousel(onFindRider: () => push<void>(context, const FindRiderScreen())),
+          const SizedBox(height: 14),
           Appear(
             order: 2,
             child: Row(

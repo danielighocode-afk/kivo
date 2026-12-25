@@ -125,65 +125,92 @@ class StatusDonut extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = counts.values.fold<int>(0, (a, b) => a + b);
     return KivoCard(
-      child: Row(children: [
+      child: Column(children: [
+        const SizedBox(height: 6),
         SizedBox.square(
-          dimension: 110,
-          child: CustomPaint(
-            painter: _DonutPainter(counts, total),
+          dimension: 170,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 900),
+            curve: Curves.easeOutCubic,
+            builder: (context, grow, child) =>
+                CustomPaint(painter: _DonutPainter(counts, total, grow), child: child),
             child: Center(
-              child: Text('$total\ntotal',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(selected?.label ?? 'Total',
+                    style: TextStyle(fontSize: 12, color: KivoColors.muted)),
+                Text('${selected == null ? total : counts[selected] ?? 0}',
+                    style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800)),
+              ]),
             ),
           ),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(children: [
-            for (final e in counts.entries)
-              InkWell(
-                onTap: () => onSelect(e.key),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                      color: selected == e.key ? KivoColors.lavender : null,
-                      borderRadius: BorderRadius.circular(8)),
-                  child: Row(children: [
-                    Icon(e.key.icon, size: 16, color: e.key.color),
-                    const SizedBox(width: 6),
-                    Expanded(
-                        child: Text(e.key.label, style: const TextStyle(fontSize: 12))),
-                    Text('${e.value}',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                  ]),
-                ),
+        const SizedBox(height: 14),
+        for (final e in counts.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: InkWell(
+              onTap: () => onSelect(e.key),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                height: 44,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                        color: selected == e.key ? e.key.color : KivoColors.line)),
+                child: Stack(children: [
+                  // The soft bar shows this status's share of all deliveries.
+                  FractionallySizedBox(
+                    widthFactor: total == 0 ? 0 : e.value / total,
+                    heightFactor: 1,
+                    child: ColoredBox(color: e.key.color.withValues(alpha: 0.13)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(children: [
+                      Icon(e.key.icon, size: 18, color: e.key.color),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(e.key.label, style: const TextStyle(fontSize: 13))),
+                      Text('${e.value}',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+                ]),
               ),
-          ]),
-        ),
+            ),
+          ),
       ]),
     );
   }
 }
 
 class _DonutPainter extends CustomPainter {
-  _DonutPainter(this.counts, this.total);
+  _DonutPainter(this.counts, this.total, this.grow);
 
   final Map<DeliveryStatus, int> counts;
   final int total;
+  final double grow;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(8);
+    final rect = (Offset.zero & size).deflate(9);
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 14;
-    canvas.drawArc(rect, 0, 2 * pi, false, paint..color = KivoColors.line);
-    if (total == 0) return;
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 13;
+    final parts = counts.entries.where((e) => e.value > 0).toList();
+    if (parts.isEmpty) {
+      canvas.drawArc(rect, 0, 2 * pi, false, paint..color = KivoColors.line);
+      return;
+    }
+    // The gap leaves room for the rounded ends.
+    final gap = parts.length > 1 ? 0.22 : 0.0;
     var start = -pi / 2;
-    for (final e in counts.entries) {
+    for (final e in parts) {
       final sweep = 2 * pi * e.value / total;
-      canvas.drawArc(rect, start, sweep, false, paint..color = e.key.color);
+      canvas.drawArc(rect, start + gap / 2, max(0.01, sweep - gap) * grow, false,
+          paint..color = e.key.color);
       start += sweep;
     }
   }
