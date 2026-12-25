@@ -24,6 +24,20 @@ class _HomeShellState extends State<HomeShell> {
   late Future<void> _loading = store.load();
 
   @override
+  void initState() {
+    super.initState();
+    goHome.addListener(_showHome);
+  }
+
+  @override
+  void dispose() {
+    goHome.removeListener(_showHome);
+    super.dispose();
+  }
+
+  void _showHome() => setState(() => _tab = 0);
+
+  @override
   Widget build(BuildContext context) {
     return FutureBuilder<void>(
       future: _loading,

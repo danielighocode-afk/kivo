@@ -1,7 +1,7 @@
 name: kivo_business
 description: KIVO Business - delivery management for businesses.
 publish_to: none
-version: 0.11.0+13
+version: 0.12.0+14
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -17,6 +17,9 @@ dependencies:
   http: ^1.2.0
   geolocator: ^14.0.2
   shared_preferences: ^2.3.0
+  gal: ^3.0.0
+  flutter_file_dialog: ^3.3.0
+  pdf: ^3.11.0
 
 flutter:
   uses-material-design: true

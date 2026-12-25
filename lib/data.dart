@@ -96,7 +96,10 @@ class Delivery {
         status = DeliveryStatus.values.firstWhere((s) => s.value == r['status']),
         fee = r['fee'] as int,
         paid = r['paid'] as bool,
-        createdAt = DateTime.parse(r['created_at'] as String).toLocal();
+        createdAt = DateTime.parse(r['created_at'] as String).toLocal(),
+        deliveredAt = r['delivered_at'] == null
+            ? null
+            : DateTime.parse(r['delivered_at'] as String).toLocal();
 
   final String id;
   final String code;
@@ -115,6 +118,7 @@ class Delivery {
   final int fee;
   final bool paid;
   final DateTime createdAt;
+  final DateTime? deliveredAt;
 }
 
 /// The delivery code the customer gives the rider.
@@ -182,6 +186,9 @@ String naira(num amount) {
   final parts = amount.toStringAsFixed(2).split('.');
   return '₦${parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',')}.${parts[1]}';
 }
+
+/// Set when "Return to home" is pressed, so the Home tab is shown.
+final goHome = ValueNotifier<int>(0);
 
 String shortDate(DateTime d) => '${d.day}/${d.month}/${d.year}';
 

@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../chat.dart';
 import '../data.dart';
 import '../maps.dart';
+import '../receipt.dart';
 import '../rider_picture.dart';
 import '../shared.dart';
 import '../theme.dart';
@@ -169,6 +170,22 @@ class _TrackingScreenState extends State<TrackingScreen> {
     }
   }
 
+  /// Takes the place of the map once the delivery is done.
+  Widget _receipt(Delivery d) => ReceiptScreen(
+        Receipt(
+          code: d.code,
+          deliveredAt: d.deliveredAt,
+          business: store.business?.name ?? '',
+          rider: store.riderById(d.riderId)?.name ?? 'Not recorded',
+          customer: d.recipient,
+          pickup: d.pickup,
+          dropoff: d.address,
+          price: naira(d.fee),
+        ),
+        onHome: () => goHome.value++,
+        onReport: () => push<void>(context, DisputeScreen(deliveryId: d.id)),
+      );
+
   @override
   Widget build(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
@@ -178,6 +195,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
         builder: (context, _) {
           final d = store.deliveryById(widget.deliveryId);
           if (d == null) return const Center(child: Text('Delivery not found'));
+          if (d.status == DeliveryStatus.delivered) return _receipt(d);
           return Stack(
             children: [
               LiveMap(
