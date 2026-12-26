@@ -5,6 +5,7 @@ import '../rating.dart';
 import '../rider_picture.dart';
 import '../shared.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import 'deliveries.dart';
 
 export 'riders_find.dart';
