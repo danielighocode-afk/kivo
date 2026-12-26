@@ -15,7 +15,10 @@ enum _End { pickup, dropoff }
 /// "Where are you delivering to?": pickup and drop-off with suggestions.
 /// The map sits underneath from the start, so it has loaded when it is shown.
 class RouteScreen extends StatefulWidget {
-  const RouteScreen({super.key});
+  const RouteScreen({super.key, this.dropoff});
+
+  /// A recent place picked on the screen before this one.
+  final Suggestion? dropoff;
 
   @override
   State<RouteScreen> createState() => _RouteScreenState();
@@ -55,6 +58,11 @@ class _RouteScreenState extends State<RouteScreen> {
   @override
   void initState() {
     super.initState();
+    final chosen = widget.dropoff;
+    if (chosen != null) {
+      _text[_End.dropoff]!.text = chosen.name;
+      _point[_End.dropoff] = chosen.point;
+    }
     for (final end in _End.values) {
       _focus[end]!.addListener(() {
         if (!_focus[end]!.hasFocus) return;
@@ -72,7 +80,12 @@ class _RouteScreenState extends State<RouteScreen> {
       });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus[_active]!.requestFocus();
+      if (!mounted) return;
+      if (_point[_End.pickup] != null && _point[_End.dropoff] != null) {
+        _showRoute();
+      } else {
+        _focus[_active]!.requestFocus();
+      }
     });
   }
 
@@ -237,9 +250,8 @@ class _RouteScreenState extends State<RouteScreen> {
 
   Widget _input(_End end, String hint, Color color) => Row(
         children: [
-          Icon(end == _End.pickup ? Icons.storefront_rounded : Icons.flag_rounded,
-              color: color, size: 22),
-          const SizedBox(width: 10),
+          Icon(Icons.radio_button_checked_rounded, color: color, size: 20),
+          const SizedBox(width: 12),
           Expanded(
             child: TextField(
               controller: _text[end],
@@ -257,6 +269,10 @@ class _RouteScreenState extends State<RouteScreen> {
               decoration: InputDecoration(
                 hintText: hint,
                 isDense: true,
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
                 suffixIcon: _text[end]!.text.isEmpty
                     ? null
                     : IconButton(
@@ -287,8 +303,14 @@ class _RouteScreenState extends State<RouteScreen> {
       padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       children: [
         if (_point[_End.pickup] != null && _point[_End.dropoff] != null)
-          KivoTile(icon: Icons.route_rounded, title: 'Show route', onTap: _showRoute),
-        KivoTile(icon: Icons.map_rounded, title: 'Choose on the map', onTap: _onMap),
+          PlaceRow(
+              icon: Icons.route_rounded,
+              place: Suggestion('Show route', ''),
+              onTap: _showRoute),
+        PlaceRow(
+            icon: Icons.map_outlined,
+            place: Suggestion('Choose on the map', ''),
+            onTap: _onMap),
         if (_searching) const LinearProgressIndicator(),
         if (_failed)
           Text('Search failed. Check your internet, or choose on the map.',
@@ -297,56 +319,66 @@ class _RouteScreenState extends State<RouteScreen> {
           Text('Nothing found. Try the street or area, or choose on the map.',
               style: TextStyle(color: KivoColors.muted)),
         for (final s in list)
-          KivoTile(
-            icon: s.id == null ? Icons.history_rounded : Icons.location_on_rounded,
-            title: s.name,
-            subtitle: s.detail.isEmpty ? null : s.detail,
-            trailing: s.km == null
-                ? null
-                : Text('${s.km!.toStringAsFixed(1)} km',
-                    style: TextStyle(fontSize: 12, color: KivoColors.muted)),
-            onTap: () => _choose(s),
-          ),
+          PlaceRow(
+              icon: s.id == null ? Icons.schedule_rounded : Icons.location_on_outlined,
+              place: s,
+              onTap: () => _choose(s)),
       ],
     );
   }
 
   Widget _header() => Container(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 14),
-        decoration: BoxDecoration(
-          color: KivoColors.card,
-          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-          boxShadow: softShadow,
-        ),
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 10),
+        color: KivoColors.background,
         child: SafeArea(
           bottom: false,
           child: Column(
             children: [
               Row(
                 children: [
-                  const RoundBackButton(),
-                  const SizedBox(width: 4),
-                  const Expanded(
-                    child: Text('Where are you delivering to?',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  IconButton(
+                    tooltip: 'Close',
+                    icon: Icon(Icons.close_rounded, color: KivoColors.text),
+                    onPressed: () => Navigator.pop(context),
                   ),
+                  const SizedBox(width: 8),
+                  const Text('Route',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 ],
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      children: [
-                        _input(_End.pickup, 'Pickup: where the rider collects', KivoColors.navy),
-                        const SizedBox(height: 8),
-                        _input(_End.dropoff, 'Drop-off: street or area', KivoColors.purple),
-                      ],
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+                      decoration: BoxDecoration(
+                        color: KivoColors.card,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: KivoColors.purple, width: 2),
+                      ),
+                      child: Stack(
+                        children: [
+                          // The line joining the two dots.
+                          Positioned(
+                              left: 9,
+                              top: 34,
+                              bottom: 34,
+                              child: Container(width: 2, color: KivoColors.purple)),
+                          Column(
+                            children: [
+                              _input(_End.pickup, 'Pickup location', KivoColors.purple),
+                              const Divider(height: 1, indent: 32),
+                              _input(_End.dropoff, 'Drop-off location', KivoColors.text),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   IconButton(
                     tooltip: 'Swap pickup and drop-off',
-                    icon: const Icon(Icons.swap_vert_rounded),
+                    icon: Icon(Icons.swap_vert_rounded, color: KivoColors.text),
                     onPressed: _swap,
                   ),
                 ],
@@ -416,5 +448,44 @@ class _RouteScreenState extends State<RouteScreen> {
             ),
           ],
         ),
+      );
+}
+
+/// A plain address line with a thin divider under it.
+class PlaceRow extends StatelessWidget {
+  const PlaceRow({super.key, required this.icon, required this.place, required this.onTap});
+
+  final IconData icon;
+  final Suggestion place;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Row(children: [
+          Icon(icon, color: KivoColors.text, size: 22),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: KivoColors.line))),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(place.name,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    if (place.detail.isNotEmpty)
+                      Text(place.detail,
+                          style: TextStyle(fontSize: 13, color: KivoColors.muted)),
+                  ]),
+                ),
+                if (place.km != null)
+                  Text('${place.km!.toStringAsFixed(1)} km',
+                      style: TextStyle(fontSize: 12, color: KivoColors.muted)),
+              ]),
+            ),
+          ),
+        ]),
       );
 }

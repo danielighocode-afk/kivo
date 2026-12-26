@@ -6,9 +6,9 @@ import '../shared.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'tracking.dart';
+import 'new_delivery.dart';
 import 'picker.dart';
 import 'riders.dart';
-import 'route.dart';
 import 'verification.dart';
 
 /// Starts a new delivery at the route screen, asking for the pickup address first if it is missing.
@@ -17,7 +17,7 @@ void startDelivery(BuildContext context) {
     toast(context, 'Add your business address first');
     push<void>(context, const VerificationScreen());
   } else {
-    push<void>(context, const RouteScreen());
+    push<void>(context, const NewDeliveryScreen());
   }
 }
 

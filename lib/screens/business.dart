@@ -40,6 +40,7 @@ class ProfileScreen extends StatelessWidget {
               KivoTile(
                   leading: _IconTile(icon),
                   title: title,
+                  trailing: Icon(Icons.chevron_right_rounded, color: KivoColors.text),
                   onTap: () => push<void>(context, screen));
           final free = business.trialEndsAt.isAfter(DateTime.now());
           final total = store.deliveries.length;
@@ -187,14 +188,15 @@ class ProfileScreen extends StatelessWidget {
                     KivoTile(
                         leading: const _IconTile(Icons.logout_rounded),
                         title: 'Log Out',
+                        trailing: Icon(Icons.chevron_right_rounded, color: KivoColors.text),
                         onTap: () => signOut(context)),
                     KivoCard(
                       color: KivoColors.lavender,
                       onTap: () => push<void>(context, const HelpScreen()),
-                      child: const Row(children: [
-                        Icon(Icons.headset_mic_rounded, size: 36, color: KivoColors.purple),
-                        SizedBox(width: 12),
-                        Expanded(
+                      child: Row(children: [
+                        Icon(Icons.headset_mic_rounded, size: 36, color: KivoColors.text),
+                        const SizedBox(width: 12),
+                        const Expanded(
                           child: Text('Need help?\nSee answers in Help & Support',
                               style: TextStyle(fontWeight: FontWeight.w700)),
                         ),
@@ -507,13 +509,8 @@ class _IconTile extends StatelessWidget {
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-            color: KivoColors.lavender, borderRadius: BorderRadius.circular(12)),
-        child: Icon(icon, color: KivoColors.purple),
-      );
+  Widget build(BuildContext context) =>
+      SizedBox(width: 40, height: 40, child: Icon(icon, color: KivoColors.text));
 }
 
 class SettingsScreen extends StatelessWidget {
