@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import '../chat.dart';
 import '../data.dart';
+import '../rating.dart';
 import '../maps.dart';
 import '../receipt.dart';
 import '../rider_picture.dart';
@@ -182,6 +183,9 @@ class _TrackingScreenState extends State<TrackingScreen> {
           dropoff: d.address,
           price: naira(d.fee),
         ),
+        extra: d.riderStage == 'completed' && store.riderById(d.riderId)?.userId != null
+            ? RateRider(d.id)
+            : null,
         onHome: () => goHome.value++,
         onReport: () => push<void>(context, DisputeScreen(deliveryId: d.id)),
       );

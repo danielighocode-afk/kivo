@@ -46,13 +46,16 @@ class Receipt {
 
 /// The end of a delivery: the receipt, which can be saved.
 class ReceiptScreen extends StatefulWidget {
-  const ReceiptScreen(this.receipt, {super.key, this.onHome, this.onReport});
+  const ReceiptScreen(this.receipt, {super.key, this.onHome, this.onReport, this.extra});
 
   final Receipt receipt;
 
   /// Runs before returning to the first screen.
   final VoidCallback? onHome;
   final VoidCallback? onReport;
+
+  /// Shown under the receipt; not part of the saved copy.
+  final Widget? extra;
 
   @override
   State<ReceiptScreen> createState() => _ReceiptScreenState();
@@ -185,6 +188,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                 ]),
                 child: RepaintBoundary(key: _paper, child: _receipt()),
               ),
+              if (widget.extra != null) widget.extra!,
               const SizedBox(height: 18),
               Row(children: [
                 Expanded(

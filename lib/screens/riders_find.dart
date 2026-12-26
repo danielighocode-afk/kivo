@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import '../data.dart';
+import '../rating.dart';
 import '../maps.dart';
 import '../rider_picture.dart';
 import '../shared.dart';
@@ -416,6 +417,7 @@ class _FindRiderScreenState extends State<FindRiderScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _badge(r),
                 _muted(r.vehicle),
+                RatingLine(r.userId),
                 _muted('${r.completed} completed '
                     '${r.completed == 1 ? 'delivery' : 'deliveries'}'),
                 if (r.own) _muted('Your rider'),

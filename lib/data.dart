@@ -404,6 +404,58 @@ class KivoStore extends ChangeNotifier {
   Future<void> reassign(Delivery d) => _update(d, {'status': 'pending', 'rider_id': null});
   Future<void> markPaid(Delivery d) => _update(d, {'paid': true});
 
+  Future<List<RiderCard>> _riderCards(String function, [Map<String, dynamic>? params]) async {
+    final rows = await db.rpc(function, params: params) as List;
+    return rows.cast<Map<String, dynamic>>().map(RiderCard.fromRow).toList();
+  }
+
+  Future<List<RiderCard>> bookedRiders() => _riderCards('booked_riders');
+
+  Future<List<RiderCard>> findRider(String kivoId) =>
+      _riderCards('find_rider', {'p_kivo_id': kivoId});
+
+  /// Riders asked to join who have not answered, as id and name.
+  Future<List<Map<String, dynamic>>> sentInvites() async =>
+      List<Map<String, dynamic>>.from(await db.rpc('sent_invites') as List);
+
+  Future<void> inviteRider(String userId) =>
+      db.rpc('invite_rider', params: {'p_user': userId});
+
+  Future<void> cancelInvite(String userId) =>
+      db.rpc('cancel_invite', params: {'p_user': userId});
+
+  /// Ids of the riders on your list who are verified.
+  Future<Set<String>> verifiedRiders() async => {
+        for (final r in await db.rpc('verified_riders') as List) (r as Map)['rider_id'] as String
+      };
+
+  Future<void> removeRider(String riderId) async {
+    await db.rpc('remove_rider', params: {'p_rider': riderId});
+    await load();
+  }
+
+  Future<void> newInviteCode(String riderId) async {
+    await db.rpc('new_invite_code', params: {'p_rider': riderId});
+    await load();
+  }
+
+  /// "4.8 (12)", or "No ratings yet".
+  Future<String> ratingText(String userId) async {
+    final rows = await db.rpc('rider_rating', params: {'p_user': userId}) as List;
+    final r = rows.first as Map<String, dynamic>;
+    final total = r['total'] as int;
+    return total == 0
+        ? 'No ratings yet'
+        : '${(r['average'] as num).toStringAsFixed(1)} ($total)';
+  }
+
+  Future<int?> deliveryRating(String deliveryId) async =>
+      await db.rpc('delivery_rating', params: {'p_delivery': deliveryId}) as int?;
+
+  Future<void> rateDelivery(String deliveryId, int stars, String comment) => db.rpc(
+      'rate_delivery',
+      params: {'p_delivery': deliveryId, 'p_stars': stars, 'p_comment': comment});
+
   Future<void> addRider(String name, String phone) async {
     await db.from('riders').insert({'name': name, 'phone': phone});
     await load();
