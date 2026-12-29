@@ -106,7 +106,7 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
         height: height,
         margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(
-            color: const Color(0xFFE6E1F8), borderRadius: BorderRadius.circular(22)),
+            color: const Color(0xFFEAEBEC), borderRadius: BorderRadius.circular(22)),
       );
 
   @override

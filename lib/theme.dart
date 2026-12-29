@@ -6,19 +6,19 @@ class KivoColors {
   static bool dark = false;
 
   static const purple = Color(0xFF8C5CCC);
-  static const navy = Color(0xFF241238);
+  static const navy = Color(0xFF1C1C1E);
   static const blue = Color(0xFF2563EB);
   static const green = Color(0xFF16A34A);
   static const orange = Color(0xFFF59E0B);
   static const red = Color(0xFFDC2626);
   static const grey = Color(0xFF8A879E);
 
-  static Color get background => dark ? const Color(0xFF121212) : const Color(0xFFF8F7FC);
+  static Color get background => dark ? const Color(0xFF121212) : const Color(0xFFFFFFFF);
   static Color get card => dark ? const Color(0xFF1E1E1E) : Colors.white;
   static Color get text => dark ? const Color(0xFFF5F5F5) : navy;
-  static Color get muted => dark ? const Color(0xFFA8A8A8) : const Color(0xFF6B6880);
-  static Color get lavender => dark ? const Color(0xFF2C2C2C) : const Color(0xFFEEE9FF);
-  static Color get line => dark ? const Color(0xFF3D3D3D) : const Color(0xFFD9D4EC);
+  static Color get muted => dark ? const Color(0xFFA8A8A8) : const Color(0xFF6B6B6F);
+  static Color get lavender => dark ? const Color(0xFF2C2C2C) : const Color(0xFFF0F1F1);
+  static Color get line => dark ? const Color(0xFF3D3D3D) : const Color(0xFFE3E4E5);
 
   static const heroGradient = LinearGradient(
     begin: Alignment.topLeft,
@@ -28,7 +28,7 @@ class KivoColors {
 }
 
 const softShadow = [
-  BoxShadow(color: Color(0x148C5CCC), blurRadius: 18, offset: Offset(0, 6)),
+  BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 6)),
 ];
 
 /// The person's choice: follow the phone, always light or always dark.
@@ -64,6 +64,24 @@ ThemeData kivoTheme() {
         borderSide: BorderSide(color: c),
       );
   return base.copyWith(
+    // Light mode uses plain whites and greys, with no purple tint.
+    colorScheme: KivoColors.dark
+        ? base.colorScheme
+        : base.colorScheme.copyWith(
+            surface: Colors.white,
+            onSurface: const Color(0xFF1C1C1E),
+            onSurfaceVariant: const Color(0xFF6B6B6F),
+            surfaceTint: Colors.transparent,
+            surfaceContainerLowest: Colors.white,
+            surfaceContainerLow: Colors.white,
+            surfaceContainer: Colors.white,
+            surfaceContainerHigh: Colors.white,
+            surfaceContainerHighest: const Color(0xFFF0F1F1),
+            secondaryContainer: const Color(0xFFF0F1F1),
+            onSecondaryContainer: const Color(0xFF1C1C1E),
+            outline: const Color(0xFFB9BABD),
+            outlineVariant: const Color(0xFFE3E4E5),
+          ),
     scaffoldBackgroundColor: KivoColors.background,
     iconTheme: IconThemeData(color: KivoColors.text),
     textTheme: base.textTheme.apply(
@@ -91,7 +109,7 @@ ThemeData kivoTheme() {
       filled: true,
       fillColor: KivoColors.card,
       contentPadding: const EdgeInsets.all(18),
-      enabledBorder: border(KivoColors.lavender),
+      enabledBorder: border(KivoColors.dark ? KivoColors.lavender : KivoColors.line),
       focusedBorder: border(KivoColors.purple),
       errorBorder: border(KivoColors.red),
       focusedErrorBorder: border(KivoColors.red),

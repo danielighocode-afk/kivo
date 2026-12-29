@@ -82,7 +82,7 @@ Future<void> chooseBanner(BuildContext context) => showModalBottomSheet<void>(
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                              color: const Color(0xCC12102A),
+                              color: const Color(0xCC000000),
                               borderRadius: BorderRadius.circular(12)),
                           child: Text(entry.value,
                               style: const TextStyle(
