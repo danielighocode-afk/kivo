@@ -415,7 +415,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
           if (d.status == DeliveryStatus.pending && rider == null)
             OutlinedButton(
                 onPressed: () => push<void>(context, OfferScreen(d)),
-                child: const Text('Offer a price to riders')),
+                child: const Text('Find riders')),
           if (d.status == DeliveryStatus.pending && rider != null) ...[
             if (!usesApp)
               BusyButton(

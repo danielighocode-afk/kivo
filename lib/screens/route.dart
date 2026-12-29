@@ -7,7 +7,7 @@ import '../data.dart';
 import '../maps.dart';
 import '../shared.dart';
 import '../theme.dart';
-import 'create_delivery.dart';
+import 'offers.dart';
 import 'picker.dart';
 
 enum _End { pickup, dropoff }
@@ -239,11 +239,11 @@ class _RouteScreenState extends State<RouteScreen> {
   void _next() {
     push<void>(
       context,
-      CreateDeliveryScreen(
-        from: _point[_End.pickup],
-        to: _point[_End.dropoff],
-        pickupAddress: _text[_End.pickup]!.text.trim(),
-        dropoffAddress: _text[_End.dropoff]!.text.trim(),
+      OfferScreen.book(
+        from: _point[_End.pickup]!,
+        to: _point[_End.dropoff]!,
+        pickup: _text[_End.pickup]!.text.trim(),
+        address: _text[_End.dropoff]!.text.trim(),
       ),
     );
   }

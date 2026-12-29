@@ -13,12 +13,12 @@ class KivoColors {
   static const red = Color(0xFFDC2626);
   static const grey = Color(0xFF8A879E);
 
-  static Color get background => dark ? const Color(0xFF0E0C1F) : const Color(0xFFF8F7FC);
-  static Color get card => dark ? const Color(0xFF1B1836) : Colors.white;
-  static Color get text => dark ? const Color(0xFFF3F1FF) : navy;
-  static Color get muted => dark ? const Color(0xFFA9A5C4) : const Color(0xFF6B6880);
-  static Color get lavender => dark ? const Color(0xFF2B2752) : const Color(0xFFEEE9FF);
-  static Color get line => dark ? const Color(0xFF3B3766) : const Color(0xFFD9D4EC);
+  static Color get background => dark ? const Color(0xFF121212) : const Color(0xFFF8F7FC);
+  static Color get card => dark ? const Color(0xFF1E1E1E) : Colors.white;
+  static Color get text => dark ? const Color(0xFFF5F5F5) : navy;
+  static Color get muted => dark ? const Color(0xFFA8A8A8) : const Color(0xFF6B6880);
+  static Color get lavender => dark ? const Color(0xFF2C2C2C) : const Color(0xFFEEE9FF);
+  static Color get line => dark ? const Color(0xFF3D3D3D) : const Color(0xFFD9D4EC);
 
   static const heroGradient = LinearGradient(
     begin: Alignment.topLeft,
@@ -52,6 +52,7 @@ ThemeData kivoTheme() {
     colorScheme: ColorScheme.fromSeed(
       seedColor: KivoColors.purple,
       brightness: KivoColors.dark ? Brightness.dark : Brightness.light,
+      iconTheme: IconThemeData(color: KivoColors.text),
       primary: KivoColors.purple,
       onPrimary: Colors.white,
       surface: KivoColors.card,
