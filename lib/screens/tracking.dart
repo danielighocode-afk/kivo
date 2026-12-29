@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import '../chat.dart';
 import '../data.dart';
+import 'offers.dart';
 import '../rating.dart';
 import '../maps.dart';
 import '../receipt.dart';
@@ -411,6 +412,10 @@ class _TrackingScreenState extends State<TrackingScreen> {
           if (d.status == DeliveryStatus.pending && rider == null)
             FilledButton(
                 onPressed: () => chooseRider(context, d), child: const Text('Assign a Rider')),
+          if (d.status == DeliveryStatus.pending && rider == null)
+            OutlinedButton(
+                onPressed: () => push<void>(context, OfferScreen(d)),
+                child: const Text('Offer a price to riders')),
           if (d.status == DeliveryStatus.pending && rider != null) ...[
             if (!usesApp)
               BusyButton(
