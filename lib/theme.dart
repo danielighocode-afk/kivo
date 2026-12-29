@@ -52,7 +52,6 @@ ThemeData kivoTheme() {
     colorScheme: ColorScheme.fromSeed(
       seedColor: KivoColors.purple,
       brightness: KivoColors.dark ? Brightness.dark : Brightness.light,
-      iconTheme: IconThemeData(color: KivoColors.text),
       primary: KivoColors.purple,
       onPrimary: Colors.white,
       surface: KivoColors.card,
@@ -66,6 +65,7 @@ ThemeData kivoTheme() {
       );
   return base.copyWith(
     scaffoldBackgroundColor: KivoColors.background,
+    iconTheme: IconThemeData(color: KivoColors.text),
     textTheme: base.textTheme.apply(
       bodyColor: KivoColors.text,
       displayColor: KivoColors.text,
