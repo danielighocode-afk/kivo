@@ -39,6 +39,8 @@ class _OfferScreenState extends State<OfferScreen> {
   LatLng? get _from => _delivery?.pickupPoint ?? widget.from;
   LatLng? get _to => _delivery?.dropoffPoint ?? widget.to;
   List<Map<String, dynamic>> _offers = [];
+  final _seen = <String>{}; // offers already shown as a pop-up
+  bool _popup = false;
   RouteInfo? _route;
   Timer? _timer;
   String get _id => _delivery!.id;
@@ -91,6 +93,7 @@ class _OfferScreenState extends State<OfferScreen> {
   }
 
   Future<void> _poll() async {
+    if (_popup) return;
     try {
       final rows = await db.rpc('offers_for', params: {'p_delivery': _id}) as List;
       await store.refresh(_id);
@@ -102,6 +105,13 @@ class _OfferScreenState extends State<OfferScreen> {
         return;
       }
       setState(() => _offers = List<Map<String, dynamic>>.from(rows));
+      if (_popup || ModalRoute.of(context)?.isCurrent != true) return;
+      for (final o in _offers) {
+        if (_seen.add('${o['user_id']}:${o['price']}')) {
+          _showOffer(o);
+          break;
+        }
+      }
     } catch (_) {}
   }
 
@@ -120,6 +130,7 @@ class _OfferScreenState extends State<OfferScreen> {
         fee: _price,
       );
       await db.rpc('ask_price', params: {'p_delivery': _id, 'p_price': _price, 'p_auto': _auto});
+      _seen.clear();
       setState(() => _searching = true);
       _timer?.cancel();
       _timer = Timer.periodic(const Duration(seconds: 4), (_) => _poll());
@@ -166,6 +177,75 @@ class _OfferScreenState extends State<OfferScreen> {
     details == false ? Navigator.of(context).popUntil((r) => r.isFirst) : _track();
   }
 
+  Future<void> _answer(String function, Map<String, dynamic> o) => _run(() async {
+        await db.rpc(function, params: {'p_delivery': _id, 'p_user': o['user_id']});
+        await _poll();
+      });
+
+  RiderCard _rider(Map<String, dynamic> o) => RiderCard.fromRow({
+        ...o,
+        'vehicle_type': o['vehicle'],
+        'verified': true,
+        'own': false,
+        'completed': o['completed'] ?? 0,
+      });
+
+  /// Pops up when a rider sends a price.
+  Future<void> _showOffer(Map<String, dynamic> o) async {
+    _popup = true;
+    final rider = _rider(o);
+    final rated = (o['total'] as int) > 0;
+    final accept = await showDialog<bool>(
+      context: context,
+      builder: (context) => Dialog(
+        alignment: Alignment.topCenter,
+        insetPadding: const EdgeInsets.fromLTRB(16, 60, 16, 16),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(naira(o['price'] as int),
+                  style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(height: 12),
+            Row(children: [
+              RiderPicture(rider, radius: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(
+                      rated
+                          ? '${rider.name}  ★ ${(o['average'] as num).toStringAsFixed(1)}'
+                          : rider.name,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  Text('${rider.completed} deliveries',
+                      style: TextStyle(color: KivoColors.muted)),
+                  Text(rider.vehicle, style: TextStyle(color: KivoColors.muted)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(
+                  child: FilledButton.tonal(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Decline'))),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Accept'))),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    _popup = false;
+    if (!mounted || accept == null) return;
+    await _answer(accept ? 'accept_offer' : 'decline_offer', o);
+  }
+
   Widget _round(IconData icon, int change) => IconButton.filledTonal(
       tooltip: change < 0 ? 'Lower price' : 'Raise price',
       onPressed: _searching || _price + change < 100 ? null : () => setState(() => _price += change),
@@ -176,13 +256,7 @@ class _OfferScreenState extends State<OfferScreen> {
         child: KivoCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              RiderPicture(RiderCard.fromRow({
-                ...o,
-                'vehicle_type': o['vehicle'],
-                'verified': true,
-                'own': false,
-                'completed': 0,
-              })),
+              RiderPicture(_rider(o)),
               const SizedBox(width: 12),
               Text(naira(o['price'] as int),
                 style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
@@ -197,25 +271,13 @@ class _OfferScreenState extends State<OfferScreen> {
             Row(children: [
               Expanded(
                 child: OutlinedButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _run(() async {
-                              await db.rpc('decline_offer',
-                                  params: {'p_delivery': _id, 'p_user': o['user_id']});
-                              await _poll();
-                            }),
+                    onPressed: _busy ? null : () => _answer('decline_offer', o),
                     child: const Text('Decline')),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _run(() async {
-                              await db.rpc('accept_offer',
-                                  params: {'p_delivery': _id, 'p_user': o['user_id']});
-                              await _poll();
-                            }),
+                    onPressed: _busy ? null : () => _answer('accept_offer', o),
                     child: const Text('Accept')),
               ),
             ]),
