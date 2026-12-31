@@ -3,6 +3,7 @@ import '../charts.dart';
 import '../banner.dart';
 import '../data.dart';
 import '../motion.dart';
+import '../notifications.dart';
 import '../photo.dart';
 import '../shared.dart';
 import '../theme.dart';
@@ -399,16 +400,6 @@ class AnalyticsScreen extends StatelessWidget {
             ],
           );
         },
-      );
-}
-
-class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => const KivoPage(
-        title: 'Notifications',
-        children: [EmptyState('No notifications yet.')],
       );
 }
 

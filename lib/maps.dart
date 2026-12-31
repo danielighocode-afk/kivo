@@ -223,17 +223,35 @@ class _LiveMapState extends State<LiveMap> with TickerProviderStateMixin {
 
   Future<void> _locateMe() async {
     final messenger = ScaffoldMessenger.of(context);
+    void say(String text) => messenger.showSnackBar(SnackBar(content: Text(text)));
     if (_me == null) {
-      await _positions?.cancel();
-      _positions = null;
-      await _follow();
+      try {
+        if (!await allowLocation()) {
+          say('Turn on location and allow KIVO to use it');
+          return;
+        }
+        // Wait for a real position; the live stream may not have one yet.
+        Position? found;
+        try {
+          found = await Geolocator.getCurrentPosition(
+              locationSettings: const LocationSettings(
+                  accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)));
+        } catch (_) {
+          found = await Geolocator.getLastKnownPosition();
+        }
+        if (!mounted) return;
+        final spot = found;
+        if (spot != null) setState(() => _me = LatLng(spot.latitude, spot.longitude));
+        if (_positions == null) await _follow();
+      } catch (_) {
+        // Reported below.
+      }
     }
     if (!mounted) return;
     if (_me != null) {
       _glide(_me!, 16.5);
     } else {
-      messenger.showSnackBar(
-          const SnackBar(content: Text('Turn on location and allow KIVO to use it')));
+      say('Could not find your location yet. Try again.');
     }
   }
 

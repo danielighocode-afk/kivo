@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../banner_carousel.dart';
 import '../data.dart';
 import '../motion.dart';
+import '../notifications.dart';
 import '../photo.dart';
 import '../shared.dart';
 import '../theme.dart';
@@ -239,13 +240,7 @@ class _DashboardState extends State<_Dashboard> {
                   ),
                 ),
               ),
-              IconButton.filled(
-                tooltip: 'Notifications',
-                style: IconButton.styleFrom(
-                    backgroundColor: KivoColors.card, foregroundColor: KivoColors.text),
-                icon: const Icon(Icons.notifications_none_rounded),
-                onPressed: () => push<void>(context, const NotificationsScreen()),
-              ),
+              const NotificationBell(),
             ],
           ),
         ),

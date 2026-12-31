@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -25,24 +27,62 @@ class _PickerScreenState extends State<_PickerScreen> {
   final _map = MapController();
   late final _search = TextEditingController(text: widget.query);
   late LatLng _centre = widget.start ?? beninCity;
-  List<Place> _results = [];
+  List<Suggestion> _results = [];
+  String _session = _newSession();
+  Timer? _wait;
+  int _request = 0;
+
+  static String _newSession() {
+    final random = Random.secure();
+    return List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join();
+  }
 
   @override
   void dispose() {
+    _wait?.cancel();
     _search.dispose();
     super.dispose();
   }
 
+  /// Suggests places shortly after the person stops typing.
+  void _typed(String text) {
+    _wait?.cancel();
+    _request++;
+    if (text.trim().length < 3) {
+      setState(() => _results = []);
+      return;
+    }
+    _wait = Timer(const Duration(milliseconds: 400), _find);
+  }
+
   Future<void> _find() async {
-    if (_search.text.trim().isEmpty) return;
-    FocusScope.of(context).unfocus();
+    _wait?.cancel();
+    final query = _search.text.trim();
+    if (query.isEmpty) return;
+    final request = ++_request;
     try {
-      final found = await searchPlaces(_search.text.trim(), _centre);
-      if (!mounted) return;
+      final found = await suggestPlaces(query, _centre, _session);
+      if (!mounted || request != _request) return;
       setState(() => _results = found);
       if (found.isEmpty) toast(context, 'Not found. Move the map to the spot instead.');
-    } catch (e) {
-      if (mounted) toast(context, 'Search failed. Check your internet connection.');
+    } catch (_) {
+      if (mounted && request == _request) {
+        toast(context, 'Search failed. Check your internet connection.');
+      }
+    }
+  }
+
+  Future<void> _choose(Suggestion place) async {
+    FocusScope.of(context).unfocus();
+    _wait?.cancel();
+    _request++;
+    setState(() => _results = []);
+    try {
+      final point = await retrievePlace(place.id!, _session);
+      _session = _newSession();
+      if (mounted) _map.move(point, 17);
+    } catch (_) {
+      if (mounted) toast(context, 'Could not open that place. Check your internet and try again.');
     }
   }
 
@@ -79,9 +119,10 @@ class _PickerScreenState extends State<_PickerScreen> {
                           child: TextField(
                             controller: _search,
                             textInputAction: TextInputAction.search,
+                            onChanged: _typed,
                             onSubmitted: (_) => _find(),
                             decoration: InputDecoration(
-                              hintText: 'Search street or area',
+                              hintText: 'Search a place or street',
                               suffixIcon: IconButton(
                                   tooltip: 'Search',
                                   icon: const Icon(Icons.search_rounded),
@@ -91,16 +132,23 @@ class _PickerScreenState extends State<_PickerScreen> {
                         ),
                       ],
                     ),
-                    for (final place in _results)
-                      Material(
-                        color: KivoColors.card,
-                        child: ListTile(
-                          dense: true,
-                          title: Text(place.name),
-                          onTap: () {
-                            _map.move(place.point, 17);
-                            setState(() => _results = []);
-                          },
+                    if (_results.isNotEmpty)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxHeight: MediaQuery.sizeOf(context).height * 0.38),
+                        child: Material(
+                          color: KivoColors.card,
+                          child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+                            for (final place in _results)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.place_outlined),
+                                title: Text(place.name),
+                                subtitle: Text(place.detail,
+                                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                                onTap: () => _choose(place),
+                              ),
+                          ]),
                         ),
                       ),
                   ],
