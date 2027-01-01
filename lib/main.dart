@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config.dart';
+import 'offline.dart';
 import 'screens/onboarding.dart';
 import 'theme.dart';
 
@@ -56,6 +57,7 @@ class _KivoBusinessAppState extends State<KivoBusinessApp> with WidgetsBindingOb
       title: 'KIVO Business',
       debugShowCheckedModeBanner: false,
       theme: kivoTheme(),
+      builder: (context, child) => OfflineGate(child: child!),
       home: const SplashScreen(),
     );
   }
