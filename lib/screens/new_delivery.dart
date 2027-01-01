@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import '../data.dart';
+import '../intro.dart';
 import '../maps.dart';
 import '../shared.dart';
 import '../theme.dart';
@@ -31,38 +32,56 @@ class NewDeliveryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-            children: [
-              const Align(alignment: Alignment.centerLeft, child: RoundBackButton()),
-              const SizedBox(height: 8),
-              const Text('New delivery',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 14),
-              Material(
-                color: KivoColors.lavender,
-                borderRadius: BorderRadius.circular(12),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => _open(context),
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Row(children: [
-                      Icon(Icons.search_rounded, color: KivoColors.text),
-                      const SizedBox(width: 14),
-                      const Text('Delivering to?',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                    ]),
-                  ),
+        body: Column(children: [
+          Expanded(
+            child: Stack(children: [
+              Positioned.fill(child: LiveMap(centre: store.business?.point)),
+              const Positioned(left: 0, right: 0, bottom: 0, child: DeliveryIntro()),
+              const SafeArea(
+                  child: Padding(padding: EdgeInsets.all(12), child: RoundBackButton())),
+            ]),
+          ),
+          Material(
+            color: KivoColors.card,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text('New delivery',
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 12),
+                    Material(
+                      color: KivoColors.lavender,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => _open(context),
+                        child: Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Row(children: [
+                            Icon(Icons.search_rounded, color: KivoColors.text),
+                            const SizedBox(width: 14),
+                            const Text('Where are we delivering to?',
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                    for (final s in _recent)
+                      PlaceRow(
+                          icon: Icons.schedule_rounded,
+                          place: s,
+                          onTap: () => _open(context, s)),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              for (final s in _recent)
-                PlaceRow(
-                    icon: Icons.schedule_rounded, place: s, onTap: () => _open(context, s)),
-            ],
+            ),
           ),
-        ),
+        ]),
       );
 }
