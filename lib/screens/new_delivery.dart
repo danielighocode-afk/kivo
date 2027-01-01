@@ -32,7 +32,7 @@ class NewDeliveryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Column(children: [
+        body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: Stack(children: [
               Positioned.fill(child: LiveMap(centre: store.business?.point)),

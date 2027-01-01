@@ -2,8 +2,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'theme.dart';
 
-/// The short welcome over the map on "New delivery": the rider waves, talks,
-/// then rides through the city. It plays every time and never takes a tap.
+/// The short welcome over the map on "New delivery": the rider waves and talks,
+/// then a dome shows the street, a scooter passing and a van pulling in. It plays every time and never takes a tap.
 class DeliveryIntro extends StatefulWidget {
   const DeliveryIntro({super.key});
 
@@ -13,7 +13,7 @@ class DeliveryIntro extends StatefulWidget {
 
 class _DeliveryIntroState extends State<DeliveryIntro> with SingleTickerProviderStateMixin {
   static const _height = 270.0;
-  late final _time = AnimationController(vsync: this, duration: const Duration(seconds: 5));
+  late final _time = AnimationController(vsync: this, duration: const Duration(seconds: 18));
 
   @override
   void initState() {
@@ -24,7 +24,7 @@ class _DeliveryIntroState extends State<DeliveryIntro> with SingleTickerProvider
   Future<void> _start() async {
     // The pictures load first, so nothing pops in halfway.
     await Future<void>.delayed(Duration.zero);
-    for (final name in ['intro_wave.png', 'intro_city.webp', 'intro_scooter.png']) {
+    for (final name in ['intro_wave.png', 'intro_city.webp', 'intro_scooter.png', 'splash_van.png']) {
       if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
       await precacheImage(AssetImage('assets/images/$name'), context);
     }
@@ -37,16 +37,17 @@ class _DeliveryIntroState extends State<DeliveryIntro> with SingleTickerProvider
     super.dispose();
   }
 
-  /// How far the clock is between two moments, from 0 to 1.
+  /// How far the clock is between two moments (in seconds), from 0 to 1.
   double _part(double from, double to, [Curve curve = Curves.linear]) =>
-      curve.transform(((_time.value - from) / (to - from)).clamp(0.0, 1.0));
+      curve.transform(((_time.value * 18 - from) / (to - from)).clamp(0.0, 1.0));
 
   String? get _words {
-    final t = _time.value;
-    if (t < .10 || t >= .44) return null;
-    if (t < .21) return "Let's go!";
-    if (t < .33) return 'Send a package';
-    return 'Or food?';
+    final t = _time.value * 18;
+    if (t < 1.3 || t >= 6.4) return null;
+    if (t < 2.8) return "Let's go!";
+    if (t < 3.8) return 'Send a package';
+    if (t < 4.8) return 'Or food?';
+    return 'Or both?';
   }
 
   @override
@@ -63,75 +64,106 @@ class _DeliveryIntroState extends State<DeliveryIntro> with SingleTickerProvider
         ),
       );
 
+  Widget _title(String text, double size) => Text(text,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: size,
+          height: 1.2,
+          fontWeight: FontWeight.w700,
+          color: Colors.white));
+
   Widget _scene(double width) {
-    final wave = _part(0, .12, Curves.easeOutBack) - _part(.44, .50, Curves.easeIn);
-    final arch = _part(.47, .57, Curves.easeOutCubic) - _part(.92, 1, Curves.easeInCubic);
-    final ride = _part(.54, .92, Curves.easeInOutSine);
-    final title = _part(.60, .67, Curves.easeOutBack);
+    final wave = _part(0, .9, Curves.easeOutBack) - _part(8, 8.5, Curves.easeIn);
+    final dome = _part(8, 8.7, Curves.easeOutCubic) - _part(17.5, 18, Curves.easeInCubic);
+    // The dome grows taller for the last message.
+    final grow = _part(15, 15.6, Curves.easeOutBack);
+    final street = _part(8.8, 9.4, Curves.easeOutCubic);
+    final pass = _part(11.4, 14.4, Curves.easeInOutSine);
+    final van = _part(14.4, 15.6, Curves.easeOutCubic);
     final words = _words;
-    final panel = width * .94;
-    const cityHeight = 160.0, cityWidth = cityHeight * 1493 / 495;
+    final panel = width * .82;
+    final domeHeight = 130 + 100 * grow;
+    const cityHeight = 100.0, cityWidth = cityHeight * 1493 / 495;
+    // Everything in the scene sinks together at the end.
+    final sink = -240 * (1 - dome);
     return ClipRect(
       child: Stack(children: [
-        if (arch > 0)
+        if (dome > 0)
           Positioned(
-            left: width * .03,
+            left: (width - panel) / 2,
             width: panel,
-            bottom: -250 * (1 - arch),
-            height: 250,
-            child: ClipRRect(
-              borderRadius:
-                  BorderRadius.vertical(top: Radius.elliptical(panel / 2, 130)),
-              child: ColoredBox(
+            bottom: sink,
+            height: domeHeight,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
                 color: KivoColors.purple,
-                child: Stack(children: [
-                  // The street slides past, so the rider seems to move faster.
-                  Positioned(
-                    left: -max(0.0, cityWidth - panel) * _part(.47, 1),
-                    bottom: 0,
-                    child: Image.asset('assets/images/intro_city.webp',
-                        width: cityWidth, height: cityHeight),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 42,
-                    child: Transform.scale(
-                      scale: title,
-                      child: const Text('Fast & affordable!',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white)),
-                    ),
-                  ),
-                ]),
+                borderRadius: BorderRadius.vertical(
+                    top: Radius.elliptical(panel / 2, domeHeight * .8)),
               ),
             ),
           ),
-        if (ride > 0 && ride < 1)
+        if (dome > 0 && grow == 0)
           Positioned(
-            left: -110 + (width + 110) * ride,
-            bottom: 14 - 250 * (1 - arch) + sin(_time.value * 110).abs() * 2,
-            child: Image.asset('assets/images/intro_scooter.png', width: 108),
+              left: 0,
+              right: 0,
+              bottom: 76 + sink,
+              child: _title('INTRODUCING\nKIVO Delivery', 17)),
+        if (grow > 0)
+          Positioned(
+              left: 0,
+              right: 0,
+              bottom: 128 + sink,
+              child: Transform.scale(scale: grow, child: _title('Save time\n& money!', 25))),
+        if (dome > 0 && street > 0)
+          Positioned(
+            // The street slides along slowly while the scooter goes by.
+            left: -max(0.0, cityWidth - width) * _part(8.8, 18),
+            bottom: -cityHeight * (1 - street) + sink,
+            child: Image.asset('assets/images/intro_city.webp',
+                width: cityWidth, height: cityHeight),
+          ),
+        if (pass > 0 && pass < 1)
+          Positioned(
+            left: -150 + (width + 150) * pass,
+            bottom: 4 + sink + sin(_time.value * 400).abs() * 2,
+            child: Image.asset('assets/images/intro_scooter.png', width: 140),
+          ),
+        if (van > 0)
+          Positioned(
+            left: -160 + (width / 2 + 85) * van,
+            bottom: 2 + sink,
+            child: Image.asset('assets/images/splash_van.png', width: 150),
           ),
         if (wave > 0)
           Positioned(
-            left: width / 2 - 85,
+            left: width / 2 - 75,
             bottom: -240 * (1 - wave),
-            child: Transform.rotate(
-              angle: sin(_time.value * 50) * .025,
-              alignment: Alignment.bottomCenter,
-              child: Image.asset('assets/images/intro_wave.png', height: 220),
+            child: SizedBox(
+              width: 150,
+              height: 200,
+              child: Stack(alignment: Alignment.bottomCenter, children: [
+                Container(
+                  width: 150,
+                  height: 90,
+                  decoration: BoxDecoration(
+                    color: KivoColors.purple,
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(75)),
+                  ),
+                ),
+                Transform.rotate(
+                  angle: sin(_time.value * 180) * .025,
+                  alignment: Alignment.bottomCenter,
+                  child: Image.asset('assets/images/intro_wave.png', height: 200),
+                ),
+              ]),
             ),
           ),
         if (words != null)
           Positioned(
             left: 14,
             top: 30,
-            width: width / 2 - 70,
+            width: width / 2 - 75,
             child: TweenAnimationBuilder<double>(
               key: ValueKey(words),
               tween: Tween(begin: .4, end: 1),
